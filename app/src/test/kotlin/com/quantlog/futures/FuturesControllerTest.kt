@@ -144,6 +144,26 @@ class FuturesControllerTest {
     }
 
     @Test
+    fun `화면이 본 가장 가까운 월물로 야간 구독도 맞춘다(만기로 월물이 바뀐 날)`() {
+        Mockito.`when`(client.futuresBoard()).thenReturn(listOf(mapOf("futs_shrn_iscd" to "A01703", "hts_kor_isnm" to "F 202703")))
+
+        mvc.perform(get("/futures")).andExpect(status().isOk)
+
+        Mockito.verify(nightWatch).ensure("A01703")
+    }
+
+    @Test
+    fun `구독 맞추기가 실패해도 화면은 연다`() {
+        Mockito.`when`(client.futuresBoard()).thenReturn(board)
+        Mockito.`when`(nightWatch.ensure("A01612")).thenThrow(IllegalStateException("DB 오류"))
+        Mockito.`when`(night.recent("A01612")).thenReturn(listOf(candle("20261117", "154500")))
+
+        mvc.perform(get("/futures"))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("id=\"fchart\"")))
+    }
+
+    @Test
     fun `지금 모으기는 수집을 뒤에서 시작한다`() {
         Mockito.`when`(collector.collectInBackground(nov)).thenReturn(true)
 
