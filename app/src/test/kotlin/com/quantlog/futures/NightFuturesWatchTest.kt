@@ -13,16 +13,18 @@ import kotlin.test.assertTrue
 
 class NightFuturesWatchTest {
     private val repo = Mockito.mock(WatchSymbolRowRepository::class.java)
-    private val client = Mockito.mock(FuturesOptionsClient::class.java)
+    private val boardSource = Mockito.mock(FuturesBoardSource::class.java)
     private val events = Mockito.mock(ApplicationEventPublisher::class.java)
-    private val watch = NightFuturesWatch(repo, client, events)
+    private val watch = NightFuturesWatch(repo, boardSource, events)
+
+    private fun live(code: String) = FuturesBoard(listOf(mapOf("futs_shrn_iscd" to code)), null, stale = false)
 
     private val december = WatchSymbolRow(NightFuturesWatch.MARKET, "A01612", false)
 
     @Test
     fun `만기로 가장 가까운 월물이 바뀌면 옛 월물을 지우고 새 월물을 구독하게 한다`() {
         Mockito.`when`(repo.findAllByMarket(NightFuturesWatch.MARKET)).thenReturn(listOf(december))
-        Mockito.`when`(client.nearestFuturesCode()).thenReturn("A01703")
+        Mockito.`when`(boardSource.board()).thenReturn(live("A01703"))
 
         watch.refresh()
 
@@ -36,7 +38,7 @@ class NightFuturesWatchTest {
     @Test
     fun `같은 월물이면 아무것도 바꾸지 않는다`() {
         Mockito.`when`(repo.findAllByMarket(NightFuturesWatch.MARKET)).thenReturn(listOf(december))
-        Mockito.`when`(client.nearestFuturesCode()).thenReturn("A01612")
+        Mockito.`when`(boardSource.board()).thenReturn(live("A01612"))
 
         watch.refresh()
 
@@ -46,7 +48,8 @@ class NightFuturesWatchTest {
 
     @Test
     fun `전광판이 비는 시간에는 구독을 그대로 둔다`() {
-        Mockito.`when`(client.nearestFuturesCode()).thenReturn(null)
+        // 한투가 빈 목록을 주면 멈춘 전광판(옛 월물)이 오는데, 그걸로 구독을 바꾸면 안 된다.
+        Mockito.`when`(boardSource.board()).thenReturn(FuturesBoard(listOf(mapOf("futs_shrn_iscd" to "A01609")), null, stale = true))
 
         watch.refresh()
 
