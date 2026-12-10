@@ -59,7 +59,10 @@ class FuturesController(
                     model.addAttribute("futuresError", it.message)
                 }.getOrNull()
         // 전광판은 야간장이 끝난 뒤 정규장 전(06:00~08:45)에 빈 목록을 준다(2026-11-18 실측). 그때도 차트는 마지막으로 쌓인 봉으로 그린다.
-        val code = futures?.firstOrNull()?.get("futs_shrn_iscd")?.takeIf { it.isNotBlank() } ?: nightWatch.currentCode()
+        val boardCode = futures?.firstOrNull()?.get("futs_shrn_iscd")?.takeIf { it.isNotBlank() }
+        // 화면이 본 가장 가까운 월물이 구독 종목과 다르면(만기로 월물이 바뀜) 그 자리에서 구독도 맞춘다. 실패해도 화면은 연다.
+        boardCode?.let { runCatching { nightWatch.ensure(it) }.onFailure { e -> log.warn { "[선물옵션] 구독 종목 맞추기 실패: ${e.message}" } } }
+        val code = boardCode ?: nightWatch.currentCode()
         code?.let { addChart(model, it, chart) }
         (model.getAttribute("board") as? OptionBoard)?.let { board ->
             val last = (model.getAttribute("candleChart") as? CandleChart)?.candles?.last()?.close
