@@ -43,8 +43,9 @@ class FuturesBoardSource(
     private val mapper: ObjectMapper,
     private val clock: Clock,
 ) {
+    /** [fallbackCode] 는 전광판이 비고 저장본도 없을 때(처음 배포 직후 등) 현재가 조회로 한 줄이라도 채울 종목이다. */
     @Transactional
-    fun board(): FuturesBoard {
+    fun board(fallbackCode: String? = null): FuturesBoard {
         val live =
             runCatching { client.futuresBoard() }
                 .onFailure { log.warn { "[선물옵션] 선물 전광판 조회 실패: ${it.message}" } }
@@ -58,7 +59,17 @@ class FuturesBoardSource(
         val error = live.exceptionOrNull()?.message
         val last = repository.findById(FuturesBoardSnapshot.ID).orElse(null)
         return if (last == null) {
-            FuturesBoard(emptyList(), null, stale = false, error = error)
+            val row = fallbackCode?.let { code -> runCatching { client.quoteRow(code) }.getOrNull() }
+            if (row == null) {
+                FuturesBoard(
+                    emptyList(),
+                    null,
+                    stale = false,
+                    error = error,
+                )
+            } else {
+                FuturesBoard(listOf(row), null, stale = true, error = error)
+            }
         } else {
             FuturesBoard(mapper.readValue(last.json, ROWS), last.savedAt, stale = true, error = error)
         }

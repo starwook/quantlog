@@ -131,7 +131,21 @@ class FuturesOptionsClient(private val rest: KisRest) {
         return RegularQuote(close, output.decimal("futs_prdy_ctrt"))
     }
 
-    /** 가장 가까운 월물 선물의 종목코드(전광판 첫 행의 `futs_shrn_iscd`). 없으면 null. */
+    /**
+     * 선물 한 종목의 `inquire-price` 응답(`output1`)을 전광판 한 행 모양으로. 필드 이름이 전광판과 같다(`hts_kor_isnm, futs_prpr…`).
+     * 전광판이 비는 시간에 저장본도 없을 때 쓴다. 현재가가 없으면 null.
+     */
+    fun quoteRow(code: String): Map<String, String>? {
+        val output =
+            fetch(
+                "/uapi/domestic-futureoption/v1/quotations/inquire-price",
+                "FHMIF10000000",
+                mapOf("FID_COND_MRKT_DIV_CODE" to "F", "FID_INPUT_ISCD" to code),
+            ).path("output1")
+        if (output.decimal("futs_prpr")?.takeIf { it.signum() > 0 } == null) return null
+        return output.fields().asSequence().associate { (k, v) -> k to v.asText() } + ("futs_shrn_iscd" to code)
+    }
+
     private fun fetch(
         path: String,
         trId: String,

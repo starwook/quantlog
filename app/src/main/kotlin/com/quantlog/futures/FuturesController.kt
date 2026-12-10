@@ -53,9 +53,14 @@ class FuturesController(
         }
         model.addAttribute("chartUnit", chart)
         // 한투가 06:00~08:45 에 빈 목록을 줘도(2026-11-18 실측) 마지막으로 받은 전광판을 멈춘 채 보여준다.
-        val futures = boardSource.board()
+        val futures = boardSource.board(nightWatch.currentCode())
         model.addAttribute("futures", futures.rows)
-        if (futures.stale) model.addAttribute("futuresAt", futures.at?.format(SNAPSHOT_TIME))
+        if (futures.stale) {
+            val note =
+                futures.at?.let { "${it.format(SNAPSHOT_TIME)} 에 받은 마지막 값입니다(멈춤)." }
+                    ?: "전광판 저장본이 아직 없어 한투 현재가 조회로 가장 가까운 월물만 보여줍니다(멈춤)."
+            model.addAttribute("futuresNote", note)
+        }
         futures.error?.let { model.addAttribute("futuresError", it) }
         val boardCode = futures.nearestCode.takeUnless { futures.stale }
         // 화면이 본 가장 가까운 월물이 구독 종목과 다르면(만기로 월물이 바뀜) 그 자리에서 구독도 맞춘다. 실패해도 화면은 연다.

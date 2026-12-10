@@ -56,7 +56,7 @@ class FuturesControllerTest {
             OptionStrike(BigDecimal("940.00"), OptionQuote(BigDecimal("1.5"), 900, 10, 5), OptionQuote(BigDecimal("2.5"), 100, 0, 5))
         Mockito.`when`(store.latest(nov)).thenReturn(LocalDate.of(2026, 10, 13) to OptionBoard(listOf(strike), BigDecimal("939.44")))
         Mockito.`when`(
-            boardSource.board(),
+            boardSource.board(Mockito.any()),
         ).thenReturn(FuturesBoard(listOf(mapOf("hts_kor_isnm" to "F 202612", "futs_prpr" to "941.85")), savedAt, stale = false))
 
         mvc.perform(get("/futures").param("maturity", "2026-11"))
@@ -76,7 +76,7 @@ class FuturesControllerTest {
 
     @Test
     fun `기본은 1분봉이고 앱이 쌓은 주간·야간 분봉을 그린다`() {
-        Mockito.`when`(boardSource.board()).thenReturn(FuturesBoard(board, savedAt, stale = false))
+        Mockito.`when`(boardSource.board(Mockito.any())).thenReturn(FuturesBoard(board, savedAt, stale = false))
         Mockito.`when`(
             night.recent("A01612"),
         ).thenReturn(listOf(candle("20261013", "154500"), candle("20261013", "180100"), candle("20261014", "020100")))
@@ -95,7 +95,7 @@ class FuturesControllerTest {
         val nightBars =
             listOf(candle("20261013", "154500")) +
                 (0 until 300).map { candle("20261014", "%02d%02d00".format(it / 60, it % 60)) }
-        Mockito.`when`(boardSource.board()).thenReturn(FuturesBoard(board, savedAt, stale = false))
+        Mockito.`when`(boardSource.board(Mockito.any())).thenReturn(FuturesBoard(board, savedAt, stale = false))
         Mockito.`when`(client.lastRegularQuote("A01612")).thenReturn(RegularQuote(BigDecimal("861.30"), BigDecimal("-8.78")))
         Mockito.`when`(night.recent("A01612")).thenReturn(nightBars)
 
@@ -108,7 +108,7 @@ class FuturesControllerTest {
     @Test
     fun `일봉 탭은 한투 일봉을 그린다`() {
         val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
-        Mockito.`when`(boardSource.board()).thenReturn(FuturesBoard(board, savedAt, stale = false))
+        Mockito.`when`(boardSource.board(Mockito.any())).thenReturn(FuturesBoard(board, savedAt, stale = false))
         Mockito.`when`(client.candles("A01612", false, today)).thenReturn(listOf(candle("20261013", null)))
 
         mvc.perform(get("/futures").param("chart", "D"))
@@ -118,7 +118,7 @@ class FuturesControllerTest {
 
     @Test
     fun `저장본이 없고 선물 조회가 실패해도 화면은 열린다`() {
-        Mockito.`when`(boardSource.board()).thenReturn(FuturesBoard(emptyList(), null, stale = false, error = "게이트웨이 없음"))
+        Mockito.`when`(boardSource.board(Mockito.any())).thenReturn(FuturesBoard(emptyList(), null, stale = false, error = "게이트웨이 없음"))
 
         mvc.perform(get("/futures"))
             .andExpect(status().isOk)
@@ -128,7 +128,7 @@ class FuturesControllerTest {
 
     @Test
     fun `전광판이 비는 장 시작 전에도 마지막 전광판을 멈춘 채 보여주고 차트를 그린다`() {
-        Mockito.`when`(boardSource.board()).thenReturn(FuturesBoard(board, savedAt, stale = true))
+        Mockito.`when`(boardSource.board(Mockito.any())).thenReturn(FuturesBoard(board, savedAt, stale = true))
         Mockito.`when`(nightWatch.currentCode()).thenReturn("A01612")
         Mockito.`when`(night.recent("A01612")).thenReturn(listOf(candle("20261117", "154500"), candle("20261118", "060000")))
 
@@ -142,7 +142,7 @@ class FuturesControllerTest {
 
     @Test
     fun `전광판 조회가 실패해도 마지막 전광판과 차트를 보여준다`() {
-        Mockito.`when`(boardSource.board()).thenReturn(FuturesBoard(board, savedAt, stale = true, error = "한투 오류"))
+        Mockito.`when`(boardSource.board(Mockito.any())).thenReturn(FuturesBoard(board, savedAt, stale = true, error = "한투 오류"))
         Mockito.`when`(nightWatch.currentCode()).thenReturn("A01612")
         Mockito.`when`(night.recent("A01612")).thenReturn(listOf(candle("20261117", "154500")))
 
@@ -155,7 +155,7 @@ class FuturesControllerTest {
     @Test
     fun `화면이 본 가장 가까운 월물로 야간 구독도 맞춘다(만기로 월물이 바뀐 날)`() {
         Mockito.`when`(
-            boardSource.board(),
+            boardSource.board(Mockito.any()),
         ).thenReturn(FuturesBoard(listOf(mapOf("futs_shrn_iscd" to "A01703", "hts_kor_isnm" to "F 202703")), savedAt, stale = false))
 
         mvc.perform(get("/futures")).andExpect(status().isOk)
@@ -165,13 +165,24 @@ class FuturesControllerTest {
 
     @Test
     fun `구독 맞추기가 실패해도 화면은 연다`() {
-        Mockito.`when`(boardSource.board()).thenReturn(FuturesBoard(board, savedAt, stale = false))
+        Mockito.`when`(boardSource.board(Mockito.any())).thenReturn(FuturesBoard(board, savedAt, stale = false))
         Mockito.`when`(nightWatch.ensure("A01612")).thenThrow(IllegalStateException("DB 오류"))
         Mockito.`when`(night.recent("A01612")).thenReturn(listOf(candle("20261117", "154500")))
 
         mvc.perform(get("/futures"))
             .andExpect(status().isOk)
             .andExpect(content().string(containsString("id=\"fchart\"")))
+    }
+
+    @Test
+    fun `저장본이 없어 현재가 조회로 채운 한 줄도 멈춤으로 보여준다`() {
+        Mockito.`when`(nightWatch.currentCode()).thenReturn("A01612")
+        Mockito.`when`(boardSource.board("A01612")).thenReturn(FuturesBoard(board, null, stale = true))
+
+        mvc.perform(get("/futures"))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("F 202612")))
+            .andExpect(content().string(containsString("현재가 조회로 가장 가까운 월물만 보여줍니다(멈춤)")))
     }
 
     @Test

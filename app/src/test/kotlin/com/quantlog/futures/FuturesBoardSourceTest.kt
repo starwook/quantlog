@@ -90,4 +90,17 @@ class FuturesBoardSourceTest {
         assertTrue(board.rows.isEmpty())
         assertNull(board.at)
     }
+
+    @Test
+    fun `저장본이 없으면 현재가 조회로 가장 가까운 월물 한 줄을 채운다`() {
+        Mockito.`when`(client.futuresBoard()).thenReturn(emptyList())
+        Mockito.`when`(repository.findById(FuturesBoardSnapshot.ID)).thenReturn(Optional.empty())
+        Mockito.`when`(client.quoteRow("A01703")).thenReturn(rows.single())
+
+        val board = source.board("A01703")
+
+        assertTrue(board.stale)
+        assertEquals(rows, board.rows)
+        assertNull(board.at)
+    }
 }
