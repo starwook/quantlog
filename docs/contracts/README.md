@@ -68,6 +68,7 @@
 | `gateway_instance` | 게이트웨이 → 앱 | 1행. 단일 실행 임대(`instance_id, lease_until`)와 하트비트(`heartbeat_at, ws_connected_at, live_symbols, contract_version`) |
 | `watch_symbol` | **앱** → 게이트웨이 | 구독·분봉 수집 종목의 **원본**(관심종목 전체. 보유 종목은 모두 여기 있다 — 앱이 보유 중인 종목의 삭제를 막는다). `market, symbol, etf`. 앱 `symbol_strategy.watch_symbol_id` 가 이 행을 외래키로 가리키고, 종목 추가·삭제는 같은 트랜잭션에서 둘을 함께 바꾼 뒤 `POST /api/watch/refresh` 로 알린다. **`market=NIGHT_FUTURES` 행(2026-10-14 추가)은 주식이 아니라 야간선물 종목코드**(예 `A01612`)로, 게이트웨이가 `H0MFCNT0`(야간)·`H0IFCNT0`(주간) 두 TR 로 구독해 체결 원문을 `raw` 로 흘린다(앱 `NightFuturesWatch` 가 가장 가까운 월물 한 개를 써 준다) |
 | `minute_candle` | **앱만** | 분봉. 앱이 실시간 시세로 만든 것과 `kis_minute_chart` 에서 푼 것이 함께 들어간다(게이트웨이는 쓰지 않는다) |
+| `market_tick` | **앱만** (다른 프로젝트가 읽는다) | 실시간 체결 틱 원장(2026-12-20). `id, kind(STOCK/FUTURES), symbol, traded_at, price, volume` — 앱 `tick/TickRecorder` 가 시세 원문(`raw`)의 `H0STCNT0`·`H0IFCNT0`·`H0MFCNT0` 체결에서 뽑아 넣는다. **지우지 않는다(영구 보관)**, 칸은 추가만. 같은 초 안의 순서는 `id` 순. 앱이 내려가 있던 동안은 빈다 |
 | `paper_order` | 앱만 | 모킹 체결(`QUANTLOG_BROKER_TYPE=paper`) 기록 |
 | `option_open_interest` | 앱만 | 코스피200 옵션 매물대 저장본(하루 한 번, 날짜·월물·행사가별 콜/풋 미결제약정). 게이트웨이는 모른다 — `docs/kis-api/futures-options.md` |
 | `gateway_log` | 게이트웨이 → 앱 | 게이트웨이의 WARN 이상 로그 **원본**(append-only, 묶지 않음). `id, logged_at, level, logger, message, exception_class, exception_message, stack_trace`. 앱 `GatewayLogProjector` 가 읽어 자기 `error_log` 에 묶어 넣고 웹훅으로 알린다. 14일 지난 줄은 **앱이** 지운다(앱이 이미 읽은 줄만, 앱 `GatewayRawPruner`) |
