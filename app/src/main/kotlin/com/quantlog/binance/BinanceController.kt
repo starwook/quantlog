@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseBody
 import java.math.BigDecimal
 
@@ -31,6 +32,21 @@ class BinanceController(
         model.addAttribute("configured", client.configured)
         return "binance"
     }
+
+    /** 종목 하나의 최근 7일 체결 내역(주문별). 종목 카드에서 펼칠 때 부른다. 실패하면 502 와 메시지. */
+    @GetMapping("/binance/trades")
+    @ResponseBody
+    fun trades(
+        @RequestParam symbol: String,
+    ): ResponseEntity<Any> =
+        runCatching { client.trades(symbol) }
+            .fold(
+                onSuccess = { ResponseEntity.ok(it) },
+                onFailure = {
+                    log.warn { "[바이낸스] 체결 내역 조회 실패($symbol): ${it.message}" }
+                    ResponseEntity.status(502).body(mapOf("error" to (it.message ?: it.javaClass.simpleName)))
+                },
+            )
 
     /** 계좌와 원화 환산용 USDT 가격(없으면 null). 계좌 조회가 실패하면 502 와 메시지를 돌려준다. 화면은 마지막 값을 두고 오류만 보여 준 뒤 다음 주기에 다시 부른다. */
     @GetMapping("/binance/account")
