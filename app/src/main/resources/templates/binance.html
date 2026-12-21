@@ -58,8 +58,8 @@
         .chip.up { background: #fdecee; color: var(--up); }
         .chip.down { background: #e8f1fe; color: var(--down); }
 
-        /* 계좌 요약은 어두운 카드로 포지션 카드와 구분한다. 색 변수만 바꿔 안쪽 규칙은 그대로 쓴다 */
-        .card.summary { background: #191f28; color: #fff; --muted: #9aa4b2; --up: #ff6b78; --down: #6ea8ff; }
+        /* 계좌 요약은 옅은 파란 바탕 + 테두리로 흰 포지션 카드와 구분한다 */
+        .card.summary { background: #eef4ff; border: 1px solid #d3e2fd; }
         .section { display: flex; align-items: baseline; gap: 6px; margin: 20px 4px 8px; font-size: 15px; font-weight: 700; }
         .section .count { font-size: 13px; color: var(--muted); font-weight: 600; }
         .empty { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 14px; }
