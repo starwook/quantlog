@@ -99,9 +99,6 @@ data class BinanceFuturesAccount(
     val effectiveLeverage: BigDecimal?
         get() = if (marginBalance.signum() <= 0) null else totalValue.divide(marginBalance, 1, RoundingMode.HALF_UP)
 
-    /** 보유 종목 가격이 모두 1% 움직이면 손익이 얼마 움직이나 = 총 평가금의 1%. */
-    val onePercentMove: BigDecimal get() = totalValue.divide(BigDecimal(100), 2, RoundingMode.HALF_UP)
-
     companion object {
         /**
          * [account] = `GET /fapi/v3/account`, [positionRisk] = `GET /fapi/v3/positionRisk` 응답. 숫자는 문자열로 온다.

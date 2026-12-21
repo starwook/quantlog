@@ -106,7 +106,6 @@
             <div class="total-krw" id="total-krw"></div>
             <div class="cells">
                 <div><span class="label">실제 레버리지</span><b id="leverage">-</b><div class="sub">총 평가금 ÷ 내 잔고</div></div>
-                <div><span class="label">1% 움직이면</span><b id="move">-</b><div class="sub" id="move-krw"></div></div>
                 <div></div>
             </div>
             <div class="sub" id="updated" style="margin-top: 10px;">불러오는 중…</div>
@@ -163,8 +162,6 @@
                 $('total').textContent = usdt(a.totalValue) + ' USDT';
                 $('total-krw').textContent = krw(a.totalValue);
                 $('leverage').textContent = a.effectiveLeverage == null ? '-' : a.effectiveLeverage + '배';
-                $('move').textContent = '±' + usdt(a.onePercentMove);
-                $('move-krw').textContent = krw(a.onePercentMove).replace('≈ ', '≈ ±');
                 $('pnl').textContent = signed(a.unrealizedProfit) + ' USDT';
                 $('pnl').className = 'big ' + tone(a.unrealizedProfit);
                 $('pnl-krw').textContent = krw(a.unrealizedProfit);
