@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.math.BigDecimal
 
@@ -24,6 +25,13 @@ class BinanceControllerTest {
 
     @MockBean
     lateinit var usdtKrw: UsdtKrwRate
+
+    @Test
+    fun `첫 화면은 바이낸스로 보낸다`() {
+        mvc.perform(get("/"))
+            .andExpect(status().is3xxRedirection)
+            .andExpect(redirectedUrl("/binance"))
+    }
 
     @Test
     fun `키가 없으면 안내만 보이고 조회 스크립트는 없다`() {

@@ -16,12 +16,16 @@ data class BinanceView(
     val usdtKrw: BigDecimal?,
 )
 
-/** 거래 > 바이낸스: 선물 계좌 총 평가금(지갑 잔고 + 미실현 손익)과 포지션. 화면이 1초마다 [account] 를 다시 부른다(한도 근거: docs/binance-api/README.md "갱신 주기"). */
+/** 바이낸스 화면(메뉴 1단, 사이트 첫 화면): 선물 계좌 총 평가금(지갑 잔고 + 미실현 손익)과 포지션. 화면이 1초마다 [account] 를 다시 부른다(한도 근거: docs/binance-api/README.md "갱신 주기"). */
 @Controller
 class BinanceController(
     private val client: BinanceFuturesClient,
     private val usdtKrw: UsdtKrwRate,
 ) {
+    /** 사이트 첫 화면은 바이낸스(2026-12-22 사용자 결정). */
+    @GetMapping("/")
+    fun home(): String = "redirect:/binance"
+
     @GetMapping("/binance")
     fun page(model: Model): String {
         model.addAttribute("configured", client.configured)
