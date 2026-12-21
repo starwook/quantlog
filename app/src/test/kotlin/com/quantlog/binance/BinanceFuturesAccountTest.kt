@@ -83,14 +83,14 @@ class BinanceFuturesAccountTest {
     }
 
     @Test
-    fun `지갑 잔고를 투자 원금 주문 대기 주문 가능으로 나누고 총 평가금에서 주문 대기는 뺀다`() {
+    fun `지갑 잔고를 증거금 주문 대기 주문 가능으로 나누고 총 평가금에서 주문 대기는 뺀다`() {
         val parsed = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk))
 
-        // 투자 원금 = 격리 BTC 1000(넣어 둔 증거금) + 교차 ETH 602(포지션 증거금) = 1602
+        // 증거금 = 격리 BTC 1000(넣어 둔 증거금) + 교차 ETH 602(포지션 증거금) = 1602
         assertThat(parsed.invested).isEqualByComparingTo("1602")
-        // 주문 대기 = 지갑 2000 − 투자 원금 1602 − 주문 가능 300 = 98
+        // 주문 대기 = 지갑 2000 − 증거금 1602 − 주문 가능 300 = 98
         assertThat(parsed.pendingOrders).isEqualByComparingTo("98")
-        // 총 평가금 = 1967.5 − 98 = 1869.5 (= 투자 원금 1602 + 평가손익 -32.5 + 주문 가능 300)
+        // 총 평가금 = 1967.5 − 98 = 1869.5 (= 증거금 1602 + 평가손익 -32.5 + 주문 가능 300)
         assertThat(parsed.totalValue).isEqualByComparingTo("1869.5")
         // 수익률 = -32.5 / 1602
         assertThat(parsed.returnPercent).isEqualByComparingTo("-2.03")
