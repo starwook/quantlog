@@ -28,40 +28,35 @@
         main { max-width: 720px; margin: 0 auto; }
         h1 { font-size: 18px; margin: 0 0 4px; font-weight: 700; }
         .note { font-size: 12px; color: var(--muted); margin: 0 0 16px; }
-        .card { background: var(--card); border-radius: 16px; margin-bottom: 12px; padding: 18px 20px; }
+        /* 모든 카드는 같은 안쪽 여백을 써서 왼쪽·오른쪽 줄이 맞는다 */
+        .card { background: var(--card); border-radius: 16px; margin-bottom: 8px; padding: 14px 16px; }
         .msg { padding: 12px 16px; border-radius: 12px; margin-bottom: 12px; font-size: 14px; background: var(--card); }
         .msg.error { color: var(--err); }
-        .label { font-size: 13px; color: var(--muted); }
-        .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+        .label { font-size: 11px; color: var(--muted); }
+        .sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
         .up { color: var(--up); }
         .down { color: var(--down); }
 
         /* 계좌 요약 */
-        .total { font-size: 30px; font-weight: 700; margin: 4px 0 2px; }
-        .total-krw { font-size: 15px; font-weight: 600; }
+        .total { font-size: 28px; font-weight: 700; margin-top: 2px; }
+        .total-krw { font-size: 14px; font-weight: 600; }
 
-        /* 값 칸: 라벨 위, 값 아래. 3칸이면 마지막 칸은 오른쪽 정렬 */
-        .cells { display: grid; gap: 14px 8px; margin-top: 16px; }
-        .cells.three { grid-template-columns: repeat(3, 1fr); }
-        .cells.three > div:nth-child(3n) { text-align: right; }
-        .cells b { display: block; font-size: 16px; font-weight: 600; margin-top: 4px; }
-
-        /* 포지션 카드: 한 종목 = 머리 한 줄 + 4칸 두 줄 */
-        .pos { padding: 12px 16px; margin-bottom: 8px; }
-        .pos-head { display: flex; align-items: center; gap: 6px; }
-        .pos-head .symbol { font-size: 16px; font-weight: 700; }
+        /* 좌우 두 칸(수익금 | 수익률). 요약 카드와 포지션 카드가 같이 쓴다 */
         .pnl-row { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 10px; }
         .pnl-row .right { text-align: right; }
         .pnl-row .big { font-size: 20px; font-weight: 700; margin-top: 1px; }
-        .pos .pnl-row .label { font-size: 11px; }
+
+        /* 값 칸: 모든 카드가 같은 4칸 격자를 써서 세로줄이 맞는다. 4번째 칸은 오른쪽 정렬 */
+        .cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; margin-top: 10px; }
+        .cells > div:nth-child(4n) { text-align: right; }
+        .cells b { display: block; font-size: 14px; font-weight: 600; margin-top: 1px; }
+
+        /* 포지션 카드 머리 */
+        .pos-head { display: flex; align-items: center; gap: 6px; }
+        .pos-head .symbol { font-size: 16px; font-weight: 700; }
         .chip { padding: 2px 6px; border-radius: 6px; background: var(--chip); font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
         .chip.up { background: #fdecee; color: var(--up); }
         .chip.down { background: #e8f1fe; color: var(--down); }
-        .pos .cells { grid-template-columns: repeat(4, 1fr); gap: 8px 6px; margin-top: 10px; }
-        .pos .cells > div:nth-child(4n) { text-align: right; }
-        .pos .cells .label { font-size: 11px; }
-        .pos .cells b { font-size: 14px; margin-top: 1px; }
-        .pos .cells .sub { font-size: 11px; }
         .empty { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 14px; }
     </style>
 </head>
@@ -91,12 +86,12 @@
                 <div class="right"><span class="label">수익률</span>
                     <div class="big" id="return">-</div></div>
             </div>
-            <div class="cells three">
+            <div class="cells">
                 <div><span class="label">투자 원금</span><b id="invested">-</b></div>
                 <div><span class="label">주문 가능</span><b id="available">-</b></div>
                 <div><span class="label">주문 대기</span><b id="pending">-</b></div>
             </div>
-            <div class="sub" id="updated" style="margin-top: 14px;">불러오는 중…</div>
+            <div class="sub" id="updated" style="margin-top: 10px;">불러오는 중…</div>
         </div>
 
         <!-- 포지션: 종목마다 카드 하나 -->
@@ -122,7 +117,7 @@
                 const side = p.long ? '<span class="chip up">롱</span>' : '<span class="chip down">숏</span>';
                 const mode = `<span class="chip">${p.isolated ? '격리' : '교차'}${p.leverage == null ? '' : ' ' + p.leverage + '배'}</span>`;
                 const ratio = p.marginRatioPercent == null ? '-' : num(p.marginRatioPercent, 2) + '%';
-                return `<div class="card pos">
+                return `<div class="card">
                     <div class="pos-head"><span class="symbol">${p.symbol}</span>${side}${mode}</div>
                     <div class="pnl-row">
                         <div><span class="label">수익금</span>
