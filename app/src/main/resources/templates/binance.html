@@ -46,9 +46,9 @@
         .pnl-row .right { text-align: right; }
         .pnl-row .big { font-size: 20px; font-weight: 700; margin-top: 1px; }
 
-        /* 값 칸: 모든 카드가 같은 4칸 격자를 써서 세로줄이 맞는다. 4번째 칸은 오른쪽 정렬 */
-        .cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 6px; margin-top: 10px; }
-        .cells > div:nth-child(4n) { text-align: right; }
+        /* 값 칸: 모든 카드가 같은 3칸 격자를 써서 세로줄이 맞는다. 3번째 칸은 오른쪽 정렬 */
+        .cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; margin-top: 10px; }
+        .cells > div:nth-child(3n) { text-align: right; }
         .cells b { display: block; font-size: 14px; font-weight: 600; margin-top: 1px; }
 
         /* 포지션 카드 머리 */
@@ -118,7 +118,7 @@
             const cell = (label, value, cls = '', sub = '') =>
                 `<div><span class="label">${label}</span><b class="${cls}">${value}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
 
-            // 머리: 종목·롱숏·격리/레버리지. 그 아래 두 칸: 왼쪽 수익금(USDT 크게, 원화 작게) | 오른쪽 수익률(ROI). 아래 4칸 두 줄.
+            // 머리: 종목·롱숏·격리/레버리지. 그 아래 두 칸: 왼쪽 수익금(USDT 크게, 원화 작게) | 오른쪽 수익률(ROI). 아래 3칸 두 줄(수량·평가금·증거금 / 진입가·현재가·청산가).
             function positionCard(p) {
                 const side = p.long ? '<span class="chip up">롱</span>' : '<span class="chip down">숏</span>';
                 const mode = `<span class="chip">${p.isolated ? '격리' : '교차'}${p.leverage == null ? '' : ' ' + p.leverage + '배'}</span>`;
@@ -135,9 +135,9 @@
                         ${cell('수량', price(Math.abs(p.amount)))}
                         ${cell('평가금', usdt(p.value), '', krw(p.value))}
                         ${cell('증거금', usdt(p.margin))}
-                        ${cell('청산가', p.liquidationPrice == null ? '-' : price(p.liquidationPrice), '', p.liquidationPrice == null ? '' : '현재가 대비 ' + pct(p.liquidationDistancePercent))}
                         ${cell('진입가', price(p.entryPrice))}
                         ${cell('현재가', price(p.markPrice))}
+                        ${cell('청산가', p.liquidationPrice == null ? '-' : price(p.liquidationPrice), '', p.liquidationPrice == null ? '' : '현재가 대비 ' + pct(p.liquidationDistancePercent))}
                     </div>
                 </div>`;
             }
