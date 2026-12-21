@@ -49,8 +49,8 @@
         .pos { padding: 12px 16px; margin-bottom: 8px; }
         .pos-head { display: flex; align-items: center; gap: 6px; }
         .pos-head .symbol { font-size: 16px; font-weight: 700; }
-        .pos-head .pnl { margin-left: auto; text-align: right; font-size: 16px; font-weight: 700; white-space: nowrap; }
-        .pos-head .pnl .sub { font-weight: 400; }
+        .pos-head .pnl { margin-left: auto; text-align: right; font-size: 18px; font-weight: 700; white-space: nowrap; }
+        .pos-head .pnl .money { font-size: 12px; font-weight: 600; margin-top: 1px; }
         .chip { padding: 2px 6px; border-radius: 6px; background: var(--chip); font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
         .chip.up { background: #fdecee; color: var(--up); }
         .chip.down { background: #e8f1fe; color: var(--down); }
@@ -67,7 +67,7 @@
     <nav th:replace="~{fragments/nav :: menu('binance')}"></nav>
 
     <h1>바이낸스 선물</h1>
-    <p class="note">1초마다 갱신. 원화(≈)는 업비트 USDT 시세로 바꾼 대략값. 평가금 = 수량 × 현재가, ROI = 손익 ÷ 증거금, 증거금 비율 100%면 청산.</p>
+    <p class="note">1초마다 갱신. 원화(≈)는 업비트 USDT 시세로 바꾼 대략값. 종목 오른쪽 %는 증거금 대비 수익률(ROI). 증거금 비율이 100%에 닿으면 청산(10배면 ROI 약 -90%).</p>
 
     <div class="msg" th:unless="${configured}">
         바이낸스 키가 없습니다. <code>application-local.yml</code> 의 <code>quantlog.binance.api-key / api-secret</code>(조회 전용 키)을 채우고 앱을 다시 띄우세요.
@@ -108,7 +108,7 @@
             const cell = (label, value, cls = '', sub = '') =>
                 `<div><span class="label">${label}</span><b class="${cls}">${value}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
 
-            // 머리: 종목·롱숏·격리/레버리지 | 오른쪽에 미실현 손익·ROI. 아래 4칸 두 줄.
+            // 머리: 종목·롱숏·격리/레버리지 | 오른쪽에 ROI(크게)와 미실현 손익(USDT · 원화). 아래 4칸 두 줄.
             function positionCard(p) {
                 const side = p.long ? '<span class="chip up">롱</span>' : '<span class="chip down">숏</span>';
                 const mode = `<span class="chip">${p.isolated ? '격리' : '교차'}${p.leverage == null ? '' : ' ' + p.leverage + '배'}</span>`;
@@ -116,8 +116,8 @@
                 return `<div class="card pos">
                     <div class="pos-head">
                         <span class="symbol">${p.symbol}</span>${side}${mode}
-                        <div class="pnl ${tone(p.unrealizedProfit)}">${signed(p.unrealizedProfit)} · ROI ${pct(p.roiPercent)}
-                            <div class="sub">${krw(p.unrealizedProfit)}</div></div>
+                        <div class="pnl ${tone(p.roiPercent)}">${pct(p.roiPercent)}
+                            <div class="money">${signed(p.unrealizedProfit)} USDT${rate == null ? '' : ' · ' + krw(p.unrealizedProfit)}</div></div>
                     </div>
                     <div class="cells">
                         ${cell('수량', price(Math.abs(p.amount)))}

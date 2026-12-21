@@ -40,7 +40,7 @@ class BinanceFuturesAccountTest {
     }
 
     @Test
-    fun `종목 평가금은 수량 곱하기 현재가의 절댓값이고 평가금 큰 순서로 수량 0 은 빼고 청산가 0 은 없음으로 둔다`() {
+    fun `종목 평가금은 수량 곱하기 현재가의 절댓값이고 종목 이름 순서로 수량 0 은 빼고 청산가 0 은 없음으로 둔다`() {
         val positions = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk)).positions
 
         assertThat(positions).extracting("symbol").containsExactly("BTCUSDT", "ETHUSDT")

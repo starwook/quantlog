@@ -83,7 +83,7 @@ data class BinanceFuturesAccount(
     companion object {
         /**
          * [account] = `GET /fapi/v3/account`, [positionRisk] = `GET /fapi/v3/positionRisk` 응답. 숫자는 문자열로 온다.
-         * 수량이 0인 심볼은 빼고, 평가금이 큰 순서로 둔다.
+         * 수량이 0인 심볼은 빼고, 종목 이름 순서로 둔다(가격에 따라 순서가 바뀌면 1초마다 화면이 뒤섞인다).
          */
         fun parse(
             account: JsonNode,
@@ -113,7 +113,7 @@ data class BinanceFuturesAccount(
                             )
                         }
                         .filter { it.amount.signum() != 0 }
-                        .sortedByDescending { it.value },
+                        .sortedBy { it.symbol },
             )
 
         private fun JsonNode.decimal(field: String): BigDecimal {
