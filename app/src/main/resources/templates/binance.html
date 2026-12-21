@@ -59,7 +59,7 @@
         .chip.down { background: #e8f1fe; color: var(--down); }
 
         /* 계좌 요약은 옅은 파란 바탕 + 테두리로 흰 포지션 카드와 구분한다 */
-        .card.summary { background: #eef4ff; border: 1px solid #d3e2fd; }
+        .card.summary { background: #eef4ff; box-shadow: inset 0 0 0 1px #d3e2fd; } /* border 는 안쪽 폭을 줄여 줄이 어긋나서 그림자로 테두리를 그린다 */
         .section { display: flex; align-items: baseline; gap: 6px; margin: 20px 4px 8px; font-size: 15px; font-weight: 700; }
         .section .count { font-size: 13px; color: var(--muted); font-weight: 600; }
         .empty { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 14px; }
@@ -137,7 +137,7 @@
                         ${cell('증거금', usdt(p.margin))}
                         ${cell('진입가', price(p.entryPrice))}
                         ${cell('현재가', price(p.markPrice))}
-                        ${cell('청산가', p.liquidationPrice == null ? '-' : price(p.liquidationPrice), '', p.liquidationPrice == null ? '' : '현재가 대비 ' + pct(p.liquidationDistancePercent))}
+                        ${cell('청산가', p.liquidationPrice == null ? '-' : price(p.liquidationPrice), '', p.liquidationPrice == null ? '' : pct(p.liquidationDistancePercent))}
                     </div>
                 </div>`;
             }
