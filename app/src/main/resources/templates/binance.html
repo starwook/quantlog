@@ -79,11 +79,12 @@
     <th:block th:if="${configured}">
         <div class="msg error" id="error" hidden></div>
 
-        <!-- 계좌 요약: 총 평가금(종목 평가금 합) / 평가손익·수익률 / 내 잔고·증거금·주문 가능·주문 대기 -->
+        <!-- 계좌 요약은 두 카드: 내 돈(실제로 가진 돈) / 시장 노출(레버리지로 잡은 크기, 손익은 이 크기 기준) -->
+        <div class="section">내 돈</div>
         <div class="card summary">
-            <div class="label">총 평가금</div>
-            <div class="total" id="total">-</div>
-            <div class="total-krw" id="total-krw"></div>
+            <div class="label">내 잔고</div>
+            <div class="total" id="balance">-</div>
+            <div class="total-krw" id="balance-krw"></div>
             <div class="pnl-row">
                 <div><span class="label">평가손익</span>
                     <div class="big" id="pnl">-</div>
@@ -92,10 +93,21 @@
                     <div class="big" id="return">-</div></div>
             </div>
             <div class="cells">
-                <div><span class="label">내 잔고</span><b id="balance">-</b><div class="sub" id="balance-krw"></div></div>
                 <div><span class="label">증거금</span><b id="invested">-</b></div>
                 <div><span class="label">주문 가능</span><b id="available">-</b></div>
                 <div><span class="label">주문 대기</span><b id="pending">-</b></div>
+            </div>
+        </div>
+
+        <div class="section">시장 노출</div>
+        <div class="card summary">
+            <div class="label">총 평가금 (수량 × 현재가 합)</div>
+            <div class="total" id="total">-</div>
+            <div class="total-krw" id="total-krw"></div>
+            <div class="cells">
+                <div><span class="label">실제 레버리지</span><b id="leverage">-</b><div class="sub">총 평가금 ÷ 내 잔고</div></div>
+                <div><span class="label">1% 움직이면</span><b id="move">-</b><div class="sub" id="move-krw"></div></div>
+                <div></div>
             </div>
             <div class="sub" id="updated" style="margin-top: 10px;">불러오는 중…</div>
         </div>
@@ -146,15 +158,18 @@
             function render(view) {
                 const a = view.account;
                 rate = view.usdtKrw;
+                $('balance').textContent = usdt(a.marginBalance) + ' USDT';
+                $('balance-krw').textContent = krw(a.marginBalance);
                 $('total').textContent = usdt(a.totalValue) + ' USDT';
                 $('total-krw').textContent = krw(a.totalValue);
+                $('leverage').textContent = a.effectiveLeverage == null ? '-' : a.effectiveLeverage + '배';
+                $('move').textContent = '±' + usdt(a.onePercentMove);
+                $('move-krw').textContent = krw(a.onePercentMove).replace('≈ ', '≈ ±');
                 $('pnl').textContent = signed(a.unrealizedProfit) + ' USDT';
                 $('pnl').className = 'big ' + tone(a.unrealizedProfit);
                 $('pnl-krw').textContent = krw(a.unrealizedProfit);
                 $('return').textContent = pct(a.returnPercent);
                 $('return').className = 'big ' + tone(a.returnPercent);
-                $('balance').textContent = usdt(a.marginBalance);
-                $('balance-krw').textContent = krw(a.marginBalance);
                 $('invested').textContent = usdt(a.invested);
                 $('available').textContent = usdt(a.availableBalance);
                 $('pending').textContent = usdt(a.pendingOrders);

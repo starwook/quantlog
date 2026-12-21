@@ -92,6 +92,9 @@ class BinanceFuturesAccountTest {
         assertThat(parsed.pendingOrders).isEqualByComparingTo("98")
         // 총 평가금 = 종목 평가금 합 = BTC 9987.5 + ETH 6020 (숏도 절댓값) = 16007.5. 잔고(marginBalance 1967.5)와 무관
         assertThat(parsed.totalValue).isEqualByComparingTo("16007.5")
+        // 실제 레버리지 = 16007.5 / 내 잔고 1967.5 = 8.1배, 1% 움직이면 160.08
+        assertThat(parsed.effectiveLeverage).isEqualByComparingTo("8.1")
+        assertThat(parsed.onePercentMove).isEqualByComparingTo("160.08")
         // 수익률 = -32.5 / 1602
         assertThat(parsed.returnPercent).isEqualByComparingTo("-2.03")
     }
