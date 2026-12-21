@@ -70,7 +70,7 @@
     <nav th:replace="~{fragments/nav :: menu('binance')}"></nav>
 
     <h1>바이낸스 선물</h1>
-    <p class="note">1초마다 갱신. 원화(≈)는 업비트 USDT 시세로 바꾼 대략값. 수익률은 증거금 대비(ROI). "청산까지"는 현재가가 청산가에 닿으려면 움직여야 하는 폭입니다.</p>
+    <p class="note">1초마다 갱신. 원화(≈)는 업비트 USDT 시세로 바꾼 대략값. 수익률은 증거금 대비(ROI).</p>
 
     <div class="msg" th:unless="${configured}">
         바이낸스 키가 없습니다. <code>application-local.yml</code> 의 <code>quantlog.binance.api-key / api-secret</code>(조회 전용 키)을 채우고 앱을 다시 띄우세요.
@@ -135,11 +135,9 @@
                         ${cell('수량', price(Math.abs(p.amount)))}
                         ${cell('평가금', usdt(p.value), '', krw(p.value))}
                         ${cell('증거금', usdt(p.margin))}
-                        ${cell('청산까지', pct(p.liquidationDistancePercent))}
+                        ${cell('청산가', p.liquidationPrice == null ? '-' : price(p.liquidationPrice), '', p.liquidationPrice == null ? '' : '현재가 대비 ' + pct(p.liquidationDistancePercent))}
                         ${cell('진입가', price(p.entryPrice))}
                         ${cell('현재가', price(p.markPrice))}
-                        ${cell('청산가', p.liquidationPrice == null ? '-' : price(p.liquidationPrice))}
-                        <div></div>
                     </div>
                 </div>`;
             }
