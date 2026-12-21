@@ -46,6 +46,16 @@ data class BinancePosition(
     val leverage: Int?
         get() = if (positionInitialMargin.signum() == 0) null else value.divide(positionInitialMargin, 0, RoundingMode.HALF_UP).toInt()
 
+    /**
+     * 실제 레버리지(배) = 평가금 ÷ (넣어 둔 증거금 + 미실현 손익). 증거금을 더 넣었거나 수익이 나면 설정 배수([leverage])보다 낮아진다.
+     * 교차는 계좌 전체 잔고를 함께 써서 종목 몫이 없으므로 null.
+     */
+    val effectiveLeverage: BigDecimal?
+        get() {
+            val equity = isolatedWallet.add(unrealizedProfit)
+            return if (!isolated || equity.signum() <= 0) null else value.divide(equity, 1, RoundingMode.HALF_UP)
+        }
+
     /** ROI(%) = 미실현 손익 ÷ 포지션 증거금. 바이낸스 앱의 ROI 와 같은 식이다. */
     val roiPercent: BigDecimal?
         get() = percent(unrealizedProfit, positionInitialMargin)
@@ -73,8 +83,8 @@ data class BinancePosition(
 /**
  * 선물(USDⓈ-M) 계좌 요약. 주식 계좌처럼 읽는다(2026-12-22 사용자 결정, docs/binance-api/README.md "quantlog 에서의 뜻"):
  * 지갑 잔고([walletBalance], 실현 손익 포함) = 증거금([invested]) + 주문 대기([pendingOrders]) + 주문 가능([availableBalance]).
- * 총 평가금([totalValue]) = 증거금 + 평가손익 + 주문 가능. 미체결 주문에 잡힌 돈은 빼고 따로 보여 준다(사용자 결정).
- * [marginBalance](지갑 잔고 + 평가손익)는 바이낸스 값 그대로 둔다.
+ * 총 평가금([totalValue]) = 종목별 평가금(수량 × 현재가) 합. 레버리지를 건 포지션이 시장에서 실제로 얼마짜리인지다(2026-12-22 사용자 정정 —
+ * 처음엔 내 잔고를 총 평가금이라 불렀다). 내 잔고는 바이낸스 [marginBalance](지갑 잔고 + 평가손익, 지금 다 정리하면 받는 돈) 그대로.
  */
 data class BinanceFuturesAccount(
     val walletBalance: BigDecimal,
@@ -88,12 +98,16 @@ data class BinanceFuturesAccount(
     /** 증거금 = 포지션마다 넣어 둔 증거금 합계(주식의 매입금액 자리). */
     val invested: BigDecimal get() = positions.fold(BigDecimal.ZERO) { sum, it -> sum.add(it.margin) }
 
-    /** 총 평가금 = 바이낸스 [marginBalance](지갑 잔고 + 평가손익)에서 주문 대기를 뺀 값. */
-    val totalValue: BigDecimal get() = marginBalance.subtract(pendingOrders)
+    /** 총 평가금 = 종목별 평가금(수량 × 현재가) 합. 증거금·잔고와 무관하다. */
+    val totalValue: BigDecimal get() = positions.fold(BigDecimal.ZERO) { sum, it -> sum.add(it.value) }
 
     /** 계좌 수익률(%) = 평가손익 ÷ 증거금. 포지션이 없으면 null. */
     val returnPercent: BigDecimal?
         get() = if (invested.signum() == 0) null else unrealizedProfit.multiply(BigDecimal(100)).divide(invested, 2, RoundingMode.HALF_UP)
+
+    /** 계좌 전체 실제 레버리지(배) = 총 평가금 ÷ 내 잔고([marginBalance]). 잔고가 0 이하면 null. */
+    val effectiveLeverage: BigDecimal?
+        get() = if (marginBalance.signum() <= 0) null else totalValue.divide(marginBalance, 1, RoundingMode.HALF_UP)
 
     companion object {
         /**

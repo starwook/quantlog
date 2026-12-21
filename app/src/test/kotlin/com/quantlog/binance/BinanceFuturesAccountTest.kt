@@ -62,6 +62,8 @@ class BinanceFuturesAccountTest {
         assertThat(btc.long).isTrue()
         assertThat(btc.isolated).isTrue()
         assertThat(btc.leverage).isEqualTo(10)
+        // 실제 레버리지 = 9987.5 / (1000 - 12.5) = 10.1배(손실이 나서 설정보다 조금 높다)
+        assertThat(btc.effectiveLeverage).isEqualByComparingTo("10.1")
         assertThat(btc.margin).isEqualByComparingTo("1000")
         assertThat(btc.roiPercent).isEqualByComparingTo("-1.25")
         assertThat(btc.liquidationDistancePercent).isNull()
@@ -69,6 +71,7 @@ class BinanceFuturesAccountTest {
         assertThat(eth.long).isFalse()
         assertThat(eth.isolated).isFalse()
         assertThat(eth.leverage).isEqualTo(10)
+        assertThat(eth.effectiveLeverage).isNull()
         assertThat(eth.margin).isEqualByComparingTo("602")
         assertThat(eth.roiPercent).isEqualByComparingTo("-3.32")
         assertThat(eth.liquidationDistancePercent).isEqualByComparingTo("9.65")
@@ -83,15 +86,17 @@ class BinanceFuturesAccountTest {
     }
 
     @Test
-    fun `지갑 잔고를 증거금 주문 대기 주문 가능으로 나누고 총 평가금에서 주문 대기는 뺀다`() {
+    fun `지갑 잔고를 증거금 주문 대기 주문 가능으로 나누고 총 평가금은 종목 평가금 합이다`() {
         val parsed = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk))
 
         // 증거금 = 격리 BTC 1000(넣어 둔 증거금) + 교차 ETH 602(포지션 증거금) = 1602
         assertThat(parsed.invested).isEqualByComparingTo("1602")
         // 주문 대기 = totalOpenOrderInitialMargin 그대로(격리만 있으면 지갑 2000 − 증거금 1602 − 주문 가능 300 = 98 과 같다)
         assertThat(parsed.pendingOrders).isEqualByComparingTo("98")
-        // 총 평가금 = 1967.5 − 98 = 1869.5 (= 증거금 1602 + 평가손익 -32.5 + 주문 가능 300)
-        assertThat(parsed.totalValue).isEqualByComparingTo("1869.5")
+        // 총 평가금 = 종목 평가금 합 = BTC 9987.5 + ETH 6020 (숏도 절댓값) = 16007.5. 잔고(marginBalance 1967.5)와 무관
+        assertThat(parsed.totalValue).isEqualByComparingTo("16007.5")
+        // 실제 레버리지 = 16007.5 / 내 잔고 1967.5 = 8.1배
+        assertThat(parsed.effectiveLeverage).isEqualByComparingTo("8.1")
         // 수익률 = -32.5 / 1602
         assertThat(parsed.returnPercent).isEqualByComparingTo("-2.03")
     }
