@@ -98,6 +98,7 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `바이낸스
 | 레버리지 | `notional ÷ positionInitialMargin` | 두 포지션 모두 10.00 |
 | 증거금 | 격리: `isolatedWallet` / 교차: `positionInitialMargin` | 앱 Margin 138.68·311.89 = `isolatedWallet` |
 | 증거금 비율 | 격리: `maintMargin ÷ (isolatedWallet + unRealizedProfit)` | 앱 8.75%·9.96% 와 0.02%p 안쪽(시각 차이). 교차는 계좌 전체 기준이라 안 보여 준다 |
+| 청산까지 | `(liquidationPrice − markPrice) ÷ markPrice` | 2026-12-22 화면의 증거금 비율 칸을 이것으로 바꿨다(증거금 비율은 종목마다 유지율이 달라 비교가 안 됨, 아래 "유지 증거금율 구간"). 롱은 음수 |
 | 격리 여부 | `isolatedWallet ≠ 0` | V3 응답에는 `marginType`·`leverage` 필드가 없다 |
 
 - 포지션별 실현 손익(앱의 Realized PNL)은 이 응답에 없다 — 거래 내역 API 가 필요해 지금은 안 보여 준다.
@@ -122,4 +123,4 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `바이낸스
 
 - 유지율은 바이낸스가 계약(유동성)마다 정한다. 기초자산이 3배 ETF(SOXL)라고 높아지지 않는다.
 - 10배 격리에서 필요한 만큼만 넣었다면 청산까지 가격 하락 ≈ 10% − 실효 유지율(SOXL 약 9% = ROI 약 −90%, RAM 약 6.7%).
-- 화면에서는 아직 안 쓴다.
+- 화면은 이 값 대신 "청산까지"(청산가 거리)를 보여 준다.

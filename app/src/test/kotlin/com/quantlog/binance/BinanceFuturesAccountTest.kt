@@ -53,25 +53,25 @@ class BinanceFuturesAccountTest {
     }
 
     @Test
-    fun `ROI 는 미실현 손익을 포지션 증거금으로 나눈 값이고 격리면 넣어 둔 증거금과 증거금 비율을 쓴다`() {
+    fun `ROI 는 미실현 손익을 포지션 증거금으로 나눈 값이고 격리면 넣어 둔 증거금을 쓰며 청산까지는 현재가 대비 청산가 거리다`() {
         val positions = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk)).positions
         val btc = positions[0]
         val eth = positions[1]
 
-        // 격리 롱 10배: -12.5 / 998.75 = -1.25%, 증거금 비율 = 49.9375 / (1000 - 12.5) = 5.06%
+        // 격리 롱 10배: -12.5 / 998.75 = -1.25%, 청산가 없음
         assertThat(btc.long).isTrue()
         assertThat(btc.isolated).isTrue()
         assertThat(btc.leverage).isEqualTo(10)
         assertThat(btc.margin).isEqualByComparingTo("1000")
         assertThat(btc.roiPercent).isEqualByComparingTo("-1.25")
-        assertThat(btc.marginRatioPercent).isEqualByComparingTo("5.06")
-        // 교차 숏 10배: -20 / 602 = -3.32%, 증거금은 포지션 증거금, 증거금 비율은 계좌 전체라 없음
+        assertThat(btc.liquidationDistancePercent).isNull()
+        // 교차 숏 10배: -20 / 602 = -3.32%, 증거금은 포지션 증거금. 청산까지 = (3300.5 - 3010) / 3010 = +9.65%(숏은 올라야 청산)
         assertThat(eth.long).isFalse()
         assertThat(eth.isolated).isFalse()
         assertThat(eth.leverage).isEqualTo(10)
         assertThat(eth.margin).isEqualByComparingTo("602")
         assertThat(eth.roiPercent).isEqualByComparingTo("-3.32")
-        assertThat(eth.marginRatioPercent).isNull()
+        assertThat(eth.liquidationDistancePercent).isEqualByComparingTo("9.65")
     }
 
     @Test

@@ -31,7 +31,6 @@ data class BinancePosition(
     val value: BigDecimal,
     val positionInitialMargin: BigDecimal,
     val isolatedWallet: BigDecimal,
-    val maintMargin: BigDecimal,
     val liquidationPrice: BigDecimal?,
     val unrealizedProfit: BigDecimal,
 ) {
@@ -51,9 +50,12 @@ data class BinancePosition(
     val roiPercent: BigDecimal?
         get() = percent(unrealizedProfit, positionInitialMargin)
 
-    /** 증거금 비율(%) = 유지 증거금 ÷ (격리 증거금 + 미실현 손익). 100% 가 되면 청산된다. 교차 포지션은 계좌 전체로 정해져 null. */
-    val marginRatioPercent: BigDecimal?
-        get() = if (isolated) percent(maintMargin, isolatedWallet.add(unrealizedProfit)) else null
+    /**
+     * 청산까지 가격이 몇 % 움직여야 하나(현재가 기준). 롱은 내려가야 청산이라 음수, 숏은 양수. 청산가가 없으면 null.
+     * 증거금 비율(유지 증거금 ÷ 증거금)은 종목마다 유지율이 달라 서로 비교가 안 돼서 이것을 보여 준다(2026-12-22 사용자 결정).
+     */
+    val liquidationDistancePercent: BigDecimal?
+        get() = liquidationPrice?.let { percent(it.subtract(markPrice), markPrice) }
 
     private fun percent(
         numerator: BigDecimal,
@@ -120,7 +122,6 @@ data class BinanceFuturesAccount(
                                 value = it.decimal("notional").abs(),
                                 positionInitialMargin = it.decimal("positionInitialMargin"),
                                 isolatedWallet = it.decimal("isolatedWallet"),
-                                maintMargin = it.decimal("maintMargin"),
                                 liquidationPrice = it.decimal("liquidationPrice").takeIf { price -> price.signum() != 0 },
                                 unrealizedProfit = it.decimal("unRealizedProfit"),
                             )
