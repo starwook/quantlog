@@ -42,7 +42,8 @@
 
         /* 값 칸: 라벨 위, 값 아래. 3칸이면 마지막 칸은 오른쪽 정렬 */
         .cells { display: grid; gap: 14px 8px; margin-top: 16px; }
-        .cells.two { grid-template-columns: repeat(2, 1fr); }
+        .cells.three { grid-template-columns: repeat(3, 1fr); }
+        .cells.three > div:nth-child(3n) { text-align: right; }
         .cells b { display: block; font-size: 16px; font-weight: 600; margin-top: 4px; }
 
         /* 포지션 카드: 한 종목 = 머리 한 줄 + 4칸 두 줄 */
@@ -52,7 +53,7 @@
         .pnl-row { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 10px; }
         .pnl-row .right { text-align: right; }
         .pnl-row .big { font-size: 20px; font-weight: 700; margin-top: 1px; }
-        .pnl-row .label { font-size: 11px; }
+        .pos .pnl-row .label { font-size: 11px; }
         .chip { padding: 2px 6px; border-radius: 6px; background: var(--chip); font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
         .chip.up { background: #fdecee; color: var(--up); }
         .chip.down { background: #e8f1fe; color: var(--down); }
@@ -69,7 +70,7 @@
     <nav th:replace="~{fragments/nav :: menu('binance')}"></nav>
 
     <h1>바이낸스 선물</h1>
-    <p class="note">1초마다 갱신. 원화(≈)는 업비트 USDT 시세로 바꾼 대략값. 종목 수익률은 증거금 대비(ROI). 증거금 비율이 100%에 닿으면 청산(10배면 ROI 약 -90%).</p>
+    <p class="note">1초마다 갱신. 원화(≈)는 업비트 USDT 시세로 바꾼 대략값. 총 평가금 = 투자 원금 + 평가손익 + 주문 가능(주문 대기 금액은 뺌). 수익률은 넣은 증거금 대비(ROI). 증거금 비율이 100%에 닿으면 청산(10배면 ROI 약 -90%).</p>
 
     <div class="msg" th:unless="${configured}">
         바이낸스 키가 없습니다. <code>application-local.yml</code> 의 <code>quantlog.binance.api-key / api-secret</code>(조회 전용 키)을 채우고 앱을 다시 띄우세요.
@@ -78,16 +79,22 @@
     <th:block th:if="${configured}">
         <div class="msg error" id="error" hidden></div>
 
-        <!-- 계좌 요약 -->
+        <!-- 계좌 요약: 주식 계좌처럼 총 평가금 / 평가손익·수익률 / 투자 원금·주문 가능·주문 대기 -->
         <div class="card">
-            <div class="label">총 평가금 (지금 다 정리하면 남는 돈)</div>
-            <div class="total" id="margin">-</div>
-            <div class="total-krw" id="margin-krw"></div>
-            <div class="cells two">
-                <div><span class="label">지갑 잔고</span><b id="wallet">-</b><div class="sub">입금 + 실현 손익</div></div>
-                <div><span class="label">미실현 손익</span><b id="pnl">-</b><div class="sub" id="pnl-krw"></div></div>
-                <div><span class="label">증거금</span><b id="initial-margin">-</b><div class="sub">포지션·주문에 묶인 돈</div></div>
-                <div><span class="label">주문 가능</span><b id="available">-</b><div class="sub">남은 돈</div></div>
+            <div class="label">총 평가금</div>
+            <div class="total" id="total">-</div>
+            <div class="total-krw" id="total-krw"></div>
+            <div class="pnl-row">
+                <div><span class="label">평가손익</span>
+                    <div class="big" id="pnl">-</div>
+                    <div class="sub" id="pnl-krw"></div></div>
+                <div class="right"><span class="label">수익률</span>
+                    <div class="big" id="return">-</div></div>
+            </div>
+            <div class="cells three">
+                <div><span class="label">투자 원금</span><b id="invested">-</b></div>
+                <div><span class="label">주문 가능</span><b id="available">-</b></div>
+                <div><span class="label">주문 대기</span><b id="pending">-</b><div class="sub">평가금에서 뺌</div></div>
             </div>
             <div class="sub" id="updated" style="margin-top: 14px;">불러오는 중…</div>
         </div>
@@ -140,14 +147,16 @@
             function render(view) {
                 const a = view.account;
                 rate = view.usdtKrw;
-                $('margin').textContent = usdt(a.marginBalance) + ' USDT';
-                $('margin-krw').textContent = krw(a.marginBalance);
-                $('wallet').textContent = usdt(a.walletBalance);
-                $('pnl').textContent = signed(a.unrealizedProfit);
-                $('pnl').className = tone(a.unrealizedProfit);
+                $('total').textContent = usdt(a.totalValue) + ' USDT';
+                $('total-krw').textContent = krw(a.totalValue);
+                $('pnl').textContent = signed(a.unrealizedProfit) + ' USDT';
+                $('pnl').className = 'big ' + tone(a.unrealizedProfit);
                 $('pnl-krw').textContent = krw(a.unrealizedProfit);
-                $('initial-margin').textContent = usdt(a.initialMargin);
+                $('return').textContent = pct(a.returnPercent);
+                $('return').className = 'big ' + tone(a.returnPercent);
+                $('invested').textContent = usdt(a.invested);
                 $('available').textContent = usdt(a.availableBalance);
+                $('pending').textContent = usdt(a.pendingOrders);
                 $('positions').innerHTML = a.positions.map(positionCard).join('');
                 $('no-positions').hidden = a.positions.length > 0;
                 $('updated').textContent = new Date().toLocaleTimeString('ko-KR') + ' 기준'

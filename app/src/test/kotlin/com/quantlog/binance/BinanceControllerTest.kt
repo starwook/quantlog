@@ -62,7 +62,6 @@ class BinanceControllerTest {
                 BigDecimal("-12.5"),
                 BigDecimal("987.5"),
                 BigDecimal("700"),
-                BigDecimal("287.5"),
                 emptyList(),
             ),
         )

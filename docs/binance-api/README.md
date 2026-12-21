@@ -62,11 +62,13 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `바이낸스
 
 | 화면 | 필드 | 뜻 |
 |---|---|---|
-| **총 평가금** | `totalMarginBalance` | 지갑 잔고 + 미실현 손익. 지금 다 정리하면 남는 돈에 가장 가깝다 |
-| 지갑 잔고 | `totalWalletBalance` | 입금 + 실현 손익 − 수수료. 증거금으로 묶인 돈도 들어 있어 주식의 예수금과 다르다(2026-12-22 정정: 처음엔 "예수금"이라 붙였음) |
-| 증거금 | `totalInitialMargin` / `positionRisk[].initialMargin` | 포지션·미체결 주문에 묶인 돈(합계 / 종목별) |
-| 미실현 손익 | `totalUnrealizedProfit` | 열린 포지션의 평가 손익 |
-| 주문 가능 | `availableBalance` | 새 포지션에 쓸 수 있는 남은 돈. 주식 예수금에 가장 가깝다 |
+| **총 평가금** | `totalMarginBalance − 주문 대기` | 투자 원금 + 평가손익 + 주문 가능. 미체결 주문에 잡힌 돈은 뺀다(2026-12-22 사용자 결정: 주식 화면처럼). 처음엔 `totalMarginBalance`(지갑 잔고 + 미실현) 그대로였음 |
+| 평가손익 | `totalUnrealizedProfit` | 열린 포지션의 손익. 실현 손익은 이미 지갑 잔고에 들어가 있어 따로 보이지 않는다 |
+| 수익률 | 평가손익 ÷ 투자 원금 | 계좌 전체 ROI |
+| 투자 원금 | 포지션별 증거금 합계(격리 `isolatedWallet`, 교차 `positionInitialMargin`) | 주식의 매입금액 자리 |
+| 주문 가능 | `availableBalance` | 새 주문에 쓸 수 있는 남은 돈 |
+| 주문 대기 | `totalWalletBalance − 투자 원금 − availableBalance` | 미체결 주문에 잡힌 돈. 2026-12-22 실측: 지갑 3,626 = 투자 원금 2,837 + 주문 대기 789 + 주문 가능 0.01 로 맞았다 |
+| (안 씀) `totalInitialMargin` | | 현재가 기준 포지션 증거금 + 미체결 주문 증거금이라 실제 넣은 돈과 달라 헷갈려서 화면에서 뺐다(2026-12-22 정정). 지갑 잔고를 "예수금"이라 부른 것도 정정 |
 | 종목 평가금 | `positionRisk[].notional` 절댓값 | 수량 × 현재가(마크 가격). 레버리지가 곱해진 금액이라 **총 평가금에 더하지 않는다** |
 | 현재가 / 진입가 / 청산가 | `markPrice` / `entryPrice` / `liquidationPrice` | 청산가 0 이면 `-` |
 

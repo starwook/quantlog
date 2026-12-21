@@ -11,8 +11,8 @@ class BinanceFuturesAccountTest {
 
     private val account =
         """
-        {"totalWalletBalance": "1000.00000000", "totalUnrealizedProfit": "-12.50000000",
-         "totalMarginBalance": "987.50000000", "availableBalance": "700.00000000", "totalInitialMargin": "287.50", "assets": [], "positions": []}
+        {"totalWalletBalance": "2000.00000000", "totalUnrealizedProfit": "-32.50000000",
+         "totalMarginBalance": "1967.50000000", "availableBalance": "300.00000000", "assets": [], "positions": []}
         """.trimIndent()
 
     // 2026-12-22 실측한 positionRisk 형식: 숫자는 문자열, unRealizedProfit 은 대문자 R, notional = 수량 × 마크 가격(숏은 음수).
@@ -29,14 +29,13 @@ class BinanceFuturesAccountTest {
         """.trimIndent()
 
     @Test
-    fun `총 평가금은 계산하지 않고 바이낸스가 준 totalMarginBalance 를 그대로 쓴다`() {
+    fun `바이낸스 합계 값은 계산하지 않고 그대로 읽는다`() {
         val parsed = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk))
 
-        assertThat(parsed.marginBalance).isEqualByComparingTo("987.5")
-        assertThat(parsed.walletBalance).isEqualByComparingTo("1000")
-        assertThat(parsed.unrealizedProfit).isEqualByComparingTo("-12.5")
-        assertThat(parsed.availableBalance).isEqualByComparingTo("700")
-        assertThat(parsed.initialMargin).isEqualByComparingTo("287.5")
+        assertThat(parsed.marginBalance).isEqualByComparingTo("1967.5")
+        assertThat(parsed.walletBalance).isEqualByComparingTo("2000")
+        assertThat(parsed.unrealizedProfit).isEqualByComparingTo("-32.5")
+        assertThat(parsed.availableBalance).isEqualByComparingTo("300")
     }
 
     @Test
@@ -81,6 +80,20 @@ class BinanceFuturesAccountTest {
 
         assertThat(rate.parse("""[{"market":"KRW-USDT","trade_price":1355.00000000}]""")).isEqualByComparingTo("1355")
         assertThatThrownBy { rate.parse("[]") }.hasMessageContaining("trade_price")
+    }
+
+    @Test
+    fun `지갑 잔고를 투자 원금 주문 대기 주문 가능으로 나누고 총 평가금에서 주문 대기는 뺀다`() {
+        val parsed = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk))
+
+        // 투자 원금 = 격리 BTC 1000(넣어 둔 증거금) + 교차 ETH 602(포지션 증거금) = 1602
+        assertThat(parsed.invested).isEqualByComparingTo("1602")
+        // 주문 대기 = 지갑 2000 − 투자 원금 1602 − 주문 가능 300 = 98
+        assertThat(parsed.pendingOrders).isEqualByComparingTo("98")
+        // 총 평가금 = 1967.5 − 98 = 1869.5 (= 투자 원금 1602 + 평가손익 -32.5 + 주문 가능 300)
+        assertThat(parsed.totalValue).isEqualByComparingTo("1869.5")
+        // 수익률 = -32.5 / 1602
+        assertThat(parsed.returnPercent).isEqualByComparingTo("-2.03")
     }
 
     @Test

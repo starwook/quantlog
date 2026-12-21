@@ -69,17 +69,31 @@ data class BinancePosition(
 }
 
 /**
- * 선물(USDⓈ-M) 계좌 요약. 값의 뜻: docs/binance-api/README.md "quantlog 에서의 뜻".
- * [marginBalance] = 총 평가금(지갑 잔고 + 미실현 손익). [initialMargin] = 포지션·미체결 주문에 묶인 증거금 합계.
+ * 선물(USDⓈ-M) 계좌 요약. 주식 계좌처럼 읽는다(2026-12-22 사용자 결정, docs/binance-api/README.md "quantlog 에서의 뜻"):
+ * 지갑 잔고([walletBalance], 실현 손익 포함) = 투자 원금([invested]) + 주문 대기([pendingOrders]) + 주문 가능([availableBalance]).
+ * 총 평가금([totalValue]) = 투자 원금 + 평가손익 + 주문 가능. 미체결 주문에 잡힌 돈은 빼고 따로 보여 준다(사용자 결정).
+ * [marginBalance](지갑 잔고 + 평가손익)는 바이낸스 값 그대로 둔다.
  */
 data class BinanceFuturesAccount(
     val walletBalance: BigDecimal,
     val unrealizedProfit: BigDecimal,
     val marginBalance: BigDecimal,
     val availableBalance: BigDecimal,
-    val initialMargin: BigDecimal,
     val positions: List<BinancePosition>,
 ) {
+    /** 투자 원금 = 포지션마다 넣어 둔 증거금 합계(주식의 매입금액 자리). */
+    val invested: BigDecimal get() = positions.fold(BigDecimal.ZERO) { sum, it -> sum.add(it.margin) }
+
+    /** 미체결 주문에 잡혀 있는 돈 = 지갑 잔고 − 투자 원금 − 주문 가능. */
+    val pendingOrders: BigDecimal get() = walletBalance.subtract(invested).subtract(availableBalance).max(BigDecimal.ZERO)
+
+    /** 총 평가금 = 바이낸스 [marginBalance](지갑 잔고 + 평가손익)에서 주문 대기를 뺀 값. */
+    val totalValue: BigDecimal get() = marginBalance.subtract(pendingOrders)
+
+    /** 계좌 수익률(%) = 평가손익 ÷ 투자 원금. 포지션이 없으면 null. */
+    val returnPercent: BigDecimal?
+        get() = if (invested.signum() == 0) null else unrealizedProfit.multiply(BigDecimal(100)).divide(invested, 2, RoundingMode.HALF_UP)
+
     companion object {
         /**
          * [account] = `GET /fapi/v3/account`, [positionRisk] = `GET /fapi/v3/positionRisk` 응답. 숫자는 문자열로 온다.
@@ -94,7 +108,6 @@ data class BinanceFuturesAccount(
                 unrealizedProfit = account.decimal("totalUnrealizedProfit"),
                 marginBalance = account.decimal("totalMarginBalance"),
                 availableBalance = account.decimal("availableBalance"),
-                initialMargin = account.decimal("totalInitialMargin"),
                 positions =
                     positionRisk
                         .map {
