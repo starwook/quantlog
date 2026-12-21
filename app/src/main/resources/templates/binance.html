@@ -60,6 +60,8 @@
 
         /* 계좌 요약은 옅은 파란 바탕 + 테두리로 흰 포지션 카드와 구분한다 */
         .card.summary { background: #eef4ff; box-shadow: inset 0 0 0 1px #d3e2fd; } /* border 는 안쪽 폭을 줄여 줄이 어긋나서 그림자로 테두리를 그린다 */
+        .card.summary .part { font-size: 13px; font-weight: 700; color: var(--accent, #3182f6); margin-bottom: 6px; }
+        .card.summary .divider { border-top: 1px solid #d3e2fd; margin: 16px 0 14px; }
         .section { display: flex; align-items: baseline; gap: 6px; margin: 20px 4px 8px; font-size: 15px; font-weight: 700; }
         .section .count { font-size: 13px; color: var(--muted); font-weight: 600; }
         .empty { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 14px; }
@@ -79,9 +81,9 @@
     <th:block th:if="${configured}">
         <div class="msg error" id="error" hidden></div>
 
-        <!-- 계좌 요약은 두 카드: 내 돈(실제로 가진 돈) / 시장 노출(레버리지로 잡은 크기, 손익은 이 크기 기준) -->
-        <div class="section">내 돈</div>
+        <!-- 계좌 요약: 한 카드 안을 선으로 나눈다. 위 = 내 돈(실제로 가진 돈), 아래 = 시장 노출(레버리지로 잡은 크기, 손익은 이 크기 기준) -->
         <div class="card summary">
+            <div class="part">내 돈</div>
             <div class="label">내 잔고</div>
             <div class="total" id="balance">-</div>
             <div class="total-krw" id="balance-krw"></div>
@@ -97,10 +99,8 @@
                 <div><span class="label">주문 가능</span><b id="available">-</b></div>
                 <div><span class="label">주문 대기</span><b id="pending">-</b></div>
             </div>
-        </div>
-
-        <div class="section">시장 노출</div>
-        <div class="card summary">
+            <div class="divider"></div>
+            <div class="part">시장 노출</div>
             <div class="label">총 평가금 (수량 × 현재가 합)</div>
             <div class="total" id="total">-</div>
             <div class="total-krw" id="total-krw"></div>
