@@ -46,6 +46,16 @@ data class BinancePosition(
     val leverage: Int?
         get() = if (positionInitialMargin.signum() == 0) null else value.divide(positionInitialMargin, 0, RoundingMode.HALF_UP).toInt()
 
+    /**
+     * 실제 레버리지(배) = 평가금 ÷ (넣어 둔 증거금 + 미실현 손익). 증거금을 더 넣었거나 수익이 나면 설정 배수([leverage])보다 낮아진다.
+     * 교차는 계좌 전체 잔고를 함께 써서 종목 몫이 없으므로 null.
+     */
+    val effectiveLeverage: BigDecimal?
+        get() {
+            val equity = isolatedWallet.add(unrealizedProfit)
+            return if (!isolated || equity.signum() <= 0) null else value.divide(equity, 1, RoundingMode.HALF_UP)
+        }
+
     /** ROI(%) = 미실현 손익 ÷ 포지션 증거금. 바이낸스 앱의 ROI 와 같은 식이다. */
     val roiPercent: BigDecimal?
         get() = percent(unrealizedProfit, positionInitialMargin)

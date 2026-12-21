@@ -134,7 +134,8 @@
             // 머리: 종목·롱숏·격리/레버리지. 그 아래 두 칸: 왼쪽 수익금(USDT 크게, 원화 작게) | 오른쪽 수익률(ROI). 아래 3칸 두 줄(수량·평가금·증거금 / 진입가·현재가·청산가).
             function positionCard(p) {
                 const side = p.long ? '<span class="chip up">롱</span>' : '<span class="chip down">숏</span>';
-                const mode = `<span class="chip">${p.isolated ? '격리' : '교차'}${p.leverage == null ? '' : ' ' + p.leverage + '배'}</span>`;
+                const mode = `<span class="chip">${p.isolated ? '격리' : '교차'}${p.leverage == null ? '' : ' ' + p.leverage + '배'}</span>`
+                    + (p.effectiveLeverage == null ? '' : `<span class="chip">실제 ${p.effectiveLeverage}배</span>`);
                 return `<div class="card">
                     <div class="pos-head"><span class="symbol">${p.symbol}</span>${side}${mode}</div>
                     <div class="pnl-row">
