@@ -135,7 +135,7 @@
             function positionCard(p) {
                 const side = p.long ? '<span class="chip up">롱</span>' : '<span class="chip down">숏</span>';
                 const mode = `<span class="chip">${p.isolated ? '격리' : '교차'}${p.leverage == null ? '' : ' ' + p.leverage + '배'}</span>`
-                    + (p.effectiveLeverage == null ? '' : `<span class="chip">실제 ${p.effectiveLeverage}배</span>`);
+                    + (p.effectiveLeverage == null ? '' : `<span class="chip">실제 ${Number(p.effectiveLeverage).toFixed(1)}배</span>`);
                 return `<div class="card">
                     <div class="pos-head"><span class="symbol">${p.symbol}</span>${side}${mode}</div>
                     <div class="pnl-row">
@@ -163,7 +163,7 @@
                 $('balance-krw').textContent = krw(a.marginBalance);
                 $('total').textContent = usdt(a.totalValue) + ' USDT';
                 $('total-krw').textContent = krw(a.totalValue);
-                $('leverage').textContent = a.effectiveLeverage == null ? '-' : a.effectiveLeverage + '배';
+                $('leverage').textContent = a.effectiveLeverage == null ? '-' : Number(a.effectiveLeverage).toFixed(1) + '배';
                 $('pnl').textContent = signed(a.unrealizedProfit) + ' USDT';
                 $('pnl').className = 'big ' + tone(a.unrealizedProfit);
                 $('pnl-krw').textContent = krw(a.unrealizedProfit);
