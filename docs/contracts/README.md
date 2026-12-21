@@ -70,6 +70,7 @@
 | `minute_candle` | **앱만** | 분봉. 앱이 실시간 시세로 만든 것과 `kis_minute_chart` 에서 푼 것이 함께 들어간다(게이트웨이는 쓰지 않는다) |
 | `market_tick` | **앱만** (다른 프로젝트가 읽는다) | 실시간 체결 틱 원장(2026-12-20). `id, kind(STOCK/FUTURES), symbol, traded_at, price, volume` — 앱 `tick/TickRecorder` 가 시세 원문(`raw`)의 `H0STCNT0`·`H0IFCNT0`·`H0MFCNT0` 체결에서 뽑아 넣는다. **지우지 않는다(영구 보관)**, 칸은 추가만. 같은 초 안의 순서는 `id` 순. 앱이 내려가 있던 동안은 빈다 |
 | `paper_order` | 앱만 | 모킹 체결(`QUANTLOG_BROKER_TYPE=paper`) 기록 |
+| `futures_board_snapshot` | 앱만 | 마지막으로 받은 비지 않은 코스피200 선물 전광판 한 벌(JSON 한 행). 한투가 06:00~08:45 에 빈 목록을 줄 때 화면이 이걸 멈춘 채 보여준다. 게이트웨이는 모른다 |
 | `option_open_interest` | 앱만 | 코스피200 옵션 매물대 저장본(하루 한 번, 날짜·월물·행사가별 콜/풋 미결제약정). 게이트웨이는 모른다 — `docs/kis-api/futures-options.md` |
 | `gateway_log` | 게이트웨이 → 앱 | 게이트웨이의 WARN 이상 로그 **원본**(append-only, 묶지 않음). `id, logged_at, level, logger, message, exception_class, exception_message, stack_trace`. 앱 `GatewayLogProjector` 가 읽어 자기 `error_log` 에 묶어 넣고 웹훅으로 알린다. 14일 지난 줄은 **앱이** 지운다(앱이 이미 읽은 줄만, 앱 `GatewayRawPruner`) |
 | `gateway_start` | **앱만** | 게이트웨이가 새로 뜬 기록, 인스턴스마다 한 줄(2026-10-14). `instance_id`(유일), `started_at`(= `gateway_instance.started_at`), `previous_heartbeat_at`(앱이 직전 인스턴스에서 마지막으로 본 하트비트, 모르면 null), `detected_at`. 앱 `GatewayStartRecorder` 가 `gateway_instance.instance_id` 가 처음 보는 값일 때 쓴다(/errors 화면). 게이트웨이는 모른다 |
