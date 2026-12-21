@@ -14,19 +14,24 @@ data class BinanceProperties(
     val configured: Boolean get() = apiKey.isNotBlank() && apiSecret.isNotBlank()
 }
 
-/** 선물 포지션 하나. [notional] 은 레버리지가 곱해진 명목 금액이다. */
+/**
+ * 선물 포지션 하나(`GET /fapi/v3/positionRisk` 원소). [value] = 평가금 = 수량 × 현재가(마크 가격)의 절댓값.
+ * 레버리지가 곱해진 금액이라 계좌 총 평가금에는 더하지 않는다. [liquidationPrice] 는 청산가가 없으면(0) null.
+ */
 data class BinancePosition(
     val symbol: String,
     val side: String,
     val amount: BigDecimal,
-    val notional: BigDecimal,
+    val entryPrice: BigDecimal,
+    val markPrice: BigDecimal,
+    val value: BigDecimal,
+    val liquidationPrice: BigDecimal?,
     val unrealizedProfit: BigDecimal,
-    val initialMargin: BigDecimal,
 )
 
 /**
  * 선물(USDⓈ-M) 계좌 요약. 값의 뜻: docs/binance-api/README.md "quantlog 에서의 뜻".
- * [marginBalance] = 총 평가금(지갑 잔고 + 미실현 손익). 포지션 명목 금액은 빌린 돈이 섞여 있어 더하지 않는다.
+ * [marginBalance] = 총 평가금(지갑 잔고 + 미실현 손익).
  */
 data class BinanceFuturesAccount(
     val walletBalance: BigDecimal,
@@ -36,26 +41,35 @@ data class BinanceFuturesAccount(
     val positions: List<BinancePosition>,
 ) {
     companion object {
-        /** `GET /fapi/v3/account` 응답을 푼다. 숫자는 문자열로 온다. 수량이 0인(미체결 주문만 있는) 심볼은 뺀다. */
-        fun parse(body: JsonNode): BinanceFuturesAccount =
+        /**
+         * [account] = `GET /fapi/v3/account`, [positionRisk] = `GET /fapi/v3/positionRisk` 응답. 숫자는 문자열로 온다.
+         * 수량이 0인 심볼은 빼고, 평가금이 큰 순서로 둔다.
+         */
+        fun parse(
+            account: JsonNode,
+            positionRisk: JsonNode,
+        ): BinanceFuturesAccount =
             BinanceFuturesAccount(
-                walletBalance = body.decimal("totalWalletBalance"),
-                unrealizedProfit = body.decimal("totalUnrealizedProfit"),
-                marginBalance = body.decimal("totalMarginBalance"),
-                availableBalance = body.decimal("availableBalance"),
+                walletBalance = account.decimal("totalWalletBalance"),
+                unrealizedProfit = account.decimal("totalUnrealizedProfit"),
+                marginBalance = account.decimal("totalMarginBalance"),
+                availableBalance = account.decimal("availableBalance"),
                 positions =
-                    body.path("positions")
+                    positionRisk
                         .map {
                             BinancePosition(
                                 symbol = it.path("symbol").asText(),
                                 side = it.path("positionSide").asText(),
                                 amount = it.decimal("positionAmt"),
-                                notional = it.decimal("notional"),
-                                unrealizedProfit = it.decimal("unrealizedProfit"),
-                                initialMargin = it.decimal("initialMargin"),
+                                entryPrice = it.decimal("entryPrice"),
+                                markPrice = it.decimal("markPrice"),
+                                value = it.decimal("notional").abs(),
+                                liquidationPrice = it.decimal("liquidationPrice").takeIf { price -> price.signum() != 0 },
+                                unrealizedProfit = it.decimal("unRealizedProfit"),
                             )
                         }
-                        .filter { it.amount.signum() != 0 },
+                        .filter { it.amount.signum() != 0 }
+                        .sortedByDescending { it.value },
             )
 
         private fun JsonNode.decimal(field: String): BigDecimal {

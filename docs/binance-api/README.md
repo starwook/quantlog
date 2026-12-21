@@ -41,6 +41,18 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `거래 > 바
 `positions[]`(포지션·미체결 주문이 있는 심볼만): `symbol`, `positionSide`, `positionAmt`, `unrealizedProfit`, `isolatedMargin`,
 `notional`, `isolatedWallet`, `initialMargin`, `maintMargin`, `updateTime`. (V3 에는 진입가·레버리지 필드가 없다)
 
+## 포지션 위험 V3 — `GET /fapi/v3/positionRisk` ← quantlog 가 포지션 표에 쓰는 것
+
+2026-12-22 실측으로 확인(공식 문서는 따로 읽지 않음). 파라미터는 계좌 정보 V3 와 같다(`timestamp`, `recvWindow`, `signature`, 선택 `symbol`).
+응답은 **포지션이 있는 심볼만** 담은 배열이다. 원소 필드(실측):
+`symbol`, `positionSide`, `positionAmt`, `entryPrice`, `breakEvenPrice`, `markPrice`, `unRealizedProfit`(대문자 R), `liquidationPrice`,
+`isolatedMargin`, `notional`, `marginAsset`, `isolatedWallet`, `initialMargin`, `maintMargin`, `positionInitialMargin`,
+`openOrderInitialMargin`, `adl`, `bidNotional`, `askNotional`, `updateTime`.
+
+- 실측해 보니 모든 포지션에서 `notional = positionAmt × markPrice` 였다(숏이면 음수). 그래서 화면의 **평가금**(수량 × 현재가)으로 `notional` 의 절댓값을 쓴다.
+- `liquidationPrice` 는 교차 증거금이면 계좌 전체 잔고에 따라 바뀐다. 청산 위험이 없으면 `"0"` 이 오는 것으로 알려져 있지만 실측으로는 확인하지 않았다. 화면은 0 이면 `-` 로 보인다.
+- 가중치는 문서로 확인하지 않았다. 계좌 정보와 함께 부른 뒤 `X-MBX-USED-WEIGHT-1M` 값이 늘어난 것만 봤다.
+
 ## 잔고 V3 — `GET /fapi/v3/balance` (가중치 5) — 지금은 안 씀
 
 응답은 배열. 원소 필드: `accountAlias`, `asset`, `balance`, `crossWalletBalance`, `crossUnPnl`, `availableBalance`,
@@ -54,4 +66,5 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `거래 > 바
 | 지갑 잔고(예수금) | `totalWalletBalance` | 입금 + 실현 손익 − 수수료 |
 | 미실현 손익 | `totalUnrealizedProfit` | 열린 포지션의 평가 손익 |
 | 주문 가능 | `availableBalance` | 새 포지션에 쓸 수 있는 증거금 |
-| 포지션 규모 | `positions[].notional` | 레버리지가 곱해진 명목 금액. **내 돈이 아니라서 총 평가금에 더하지 않는다** |
+| 종목 평가금 | `positionRisk[].notional` 절댓값 | 수량 × 현재가(마크 가격). 레버리지가 곱해진 금액이라 **총 평가금에 더하지 않는다** |
+| 현재가 / 진입가 / 청산가 | `markPrice` / `entryPrice` / `liquidationPrice` | 청산가 0 이면 `-` |

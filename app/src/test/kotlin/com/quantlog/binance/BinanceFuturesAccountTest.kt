@@ -9,39 +9,52 @@ import java.time.Clock
 class BinanceFuturesAccountTest {
     private val mapper = ObjectMapper()
 
-    // 공식 문서(Account Information V3) 예시와 같은 형식: 숫자는 문자열, 미체결 주문만 있는 심볼은 수량 0 으로 온다.
-    private val body =
+    private val account =
         """
-        {
-          "totalWalletBalance": "1000.00000000",
-          "totalUnrealizedProfit": "-12.50000000",
-          "totalMarginBalance": "987.50000000",
-          "availableBalance": "700.00000000",
-          "assets": [],
-          "positions": [
-            {"symbol": "BTCUSDT", "positionSide": "BOTH", "positionAmt": "0.030", "unrealizedProfit": "-12.50000000",
-             "isolatedMargin": "0", "notional": "2987.50", "isolatedWallet": "0", "initialMargin": "298.75", "maintMargin": "11.95", "updateTime": 1},
-            {"symbol": "ETHUSDT", "positionSide": "BOTH", "positionAmt": "0.000", "unrealizedProfit": "0",
-             "isolatedMargin": "0", "notional": "0", "isolatedWallet": "0", "initialMargin": "0", "maintMargin": "0", "updateTime": 1}
-          ]
-        }
+        {"totalWalletBalance": "1000.00000000", "totalUnrealizedProfit": "-12.50000000",
+         "totalMarginBalance": "987.50000000", "availableBalance": "700.00000000", "assets": [], "positions": []}
+        """.trimIndent()
+
+    // 2026-12-22 실측한 positionRisk 형식: 숫자는 문자열, unRealizedProfit 은 대문자 R, notional = 수량 × 마크 가격(숏은 음수).
+    private val positionRisk =
+        """
+        [
+          {"symbol": "ETHUSDT", "positionSide": "BOTH", "positionAmt": "-2.000", "entryPrice": "3000", "markPrice": "3010",
+           "notional": "-6020.00", "liquidationPrice": "3300.5", "unRealizedProfit": "-20.00"},
+          {"symbol": "BTCUSDT", "positionSide": "BOTH", "positionAmt": "0.100", "entryPrice": "100000", "markPrice": "99875",
+           "notional": "9987.50", "liquidationPrice": "0", "unRealizedProfit": "-12.50"},
+          {"symbol": "XRPUSDT", "positionSide": "BOTH", "positionAmt": "0", "entryPrice": "0", "markPrice": "2",
+           "notional": "0", "liquidationPrice": "0", "unRealizedProfit": "0"}
+        ]
         """.trimIndent()
 
     @Test
-    fun `총 평가금은 계산하지 않고 바이낸스가 준 totalMarginBalance 를 그대로 쓰고 수량 0 인 심볼은 뺀다`() {
-        val account = BinanceFuturesAccount.parse(mapper.readTree(body))
+    fun `총 평가금은 계산하지 않고 바이낸스가 준 totalMarginBalance 를 그대로 쓴다`() {
+        val parsed = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk))
 
-        assertThat(account.marginBalance).isEqualByComparingTo("987.5")
-        assertThat(account.walletBalance).isEqualByComparingTo("1000")
-        assertThat(account.unrealizedProfit).isEqualByComparingTo("-12.5")
-        assertThat(account.availableBalance).isEqualByComparingTo("700")
-        assertThat(account.positions).extracting("symbol").containsExactly("BTCUSDT")
-        assertThat(account.positions[0].notional).isEqualByComparingTo("2987.50")
+        assertThat(parsed.marginBalance).isEqualByComparingTo("987.5")
+        assertThat(parsed.walletBalance).isEqualByComparingTo("1000")
+        assertThat(parsed.unrealizedProfit).isEqualByComparingTo("-12.5")
+        assertThat(parsed.availableBalance).isEqualByComparingTo("700")
+    }
+
+    @Test
+    fun `종목 평가금은 수량 곱하기 현재가의 절댓값이고 평가금 큰 순서로 수량 0 은 빼고 청산가 0 은 없음으로 둔다`() {
+        val positions = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk)).positions
+
+        assertThat(positions).extracting("symbol").containsExactly("BTCUSDT", "ETHUSDT")
+        assertThat(positions[0].value).isEqualByComparingTo("9987.50")
+        assertThat(positions[0].liquidationPrice).isNull()
+        assertThat(positions[1].value).isEqualByComparingTo("6020")
+        assertThat(positions[1].markPrice).isEqualByComparingTo("3010")
+        assertThat(positions[1].entryPrice).isEqualByComparingTo("3000")
+        assertThat(positions[1].liquidationPrice).isEqualByComparingTo("3300.5")
+        assertThat(positions[1].unrealizedProfit).isEqualByComparingTo("-20")
     }
 
     @Test
     fun `필드가 빠지면 0 으로 메우지 않고 실패한다`() {
-        assertThatThrownBy { BinanceFuturesAccount.parse(mapper.readTree("""{"totalWalletBalance": "1"}""")) }
+        assertThatThrownBy { BinanceFuturesAccount.parse(mapper.readTree("""{"totalWalletBalance": "1"}"""), mapper.readTree("[]")) }
             .hasMessageContaining("totalUnrealizedProfit")
     }
 
