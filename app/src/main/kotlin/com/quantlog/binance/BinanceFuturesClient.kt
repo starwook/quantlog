@@ -15,7 +15,8 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * 바이낸스 선물 계좌를 조회한다: 합계는 `GET /fapi/v3/account`, 포지션(현재가·청산가)은 `GET /fapi/v3/positionRisk`.
+ * 바이낸스 선물 계좌를 조회한다: 합계는 `GET /fapi/v3/account`, 포지션(현재가·청산가)은 `GET /fapi/v3/positionRisk`,
+ * 종목별 체결 내역은 `GET /fapi/v1/userTrades`(최근 7일, 최대 1000건).
  * 사양: docs/binance-api/README.md. 주문 기능은 없다.
  * 화면을 여러 개 열어도 호출이 늘지 않게 [TTL] 동안은 받은 값을 다시 쓴다. 실패는 예외로 알린다(화면이 메시지를 보여 준다).
  */
@@ -39,11 +40,19 @@ class BinanceFuturesClient(
         return account.also { cached = now to it }
     }
 
+    /** 종목 하나의 최근 7일 체결 내역(주문별로 합침, 최신 먼저). 화면에서 펼칠 때만 부른다. */
+    fun trades(symbol: String): List<BinanceTrade> {
+        check(configured) { "바이낸스 키가 설정되지 않았습니다" }
+        require(SYMBOL.matches(symbol)) { "종목 이름이 올바르지 않습니다: $symbol" }
+        return BinanceTrade.parse(get("/fapi/v1/userTrades", clock.instant(), "symbol=$symbol&limit=$TRADE_LIMIT&"))
+    }
+
     private fun get(
         path: String,
         now: Instant,
+        params: String = "",
     ): JsonNode {
-        val query = "recvWindow=$RECV_WINDOW&timestamp=${now.toEpochMilli()}"
+        val query = "${params}recvWindow=$RECV_WINDOW&timestamp=${now.toEpochMilli()}"
         val request =
             HttpRequest.newBuilder(URI.create("${properties.baseUrl}$path?$query&signature=${sign(query)}"))
                 .timeout(Duration.ofSeconds(10))
@@ -65,6 +74,8 @@ class BinanceFuturesClient(
 
     private companion object {
         const val RECV_WINDOW = 10_000
+        const val TRADE_LIMIT = 1000
+        val SYMBOL = Regex("^[A-Z0-9]{2,30}$")
         val TTL: Duration = Duration.ofSeconds(1)
     }
 }

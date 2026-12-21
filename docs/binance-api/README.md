@@ -53,6 +53,15 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `바이낸스
 - `liquidationPrice` 는 교차 증거금이면 계좌 전체 잔고에 따라 바뀐다. 청산 위험이 없으면 `"0"` 이 오는 것으로 알려져 있지만 실측으로는 확인하지 않았다. 화면은 0 이면 `-` 로 보인다.
 - 가중치는 문서로 확인하지 않았다. 계좌 정보와 함께 부른 뒤 `X-MBX-USED-WEIGHT-1M` 값이 늘어난 것만 봤다.
 
+## 체결 내역 — `GET /fapi/v1/userTrades?symbol=&limit=` ← 종목 카드 "체결내역"
+
+2026-12-22 실측(공식 문서 미확인). 종목마다 따로 불러야 한다(`symbol` 필수). `startTime` 없이 부르면 **최근 7일**만 온다. `limit` 최대 1000.
+가중치: 한 번 부르자 `X-MBX-USED-WEIGHT-1M` 5 → 10 증가(= 5).
+원소 필드: `symbol`, `id`(체결 id), `orderId`, `side`(BUY/SELL), `price`, `qty`, `quoteQty`(= price × qty), `realizedPnl`, `commission`, `commissionAsset`, `time`(ms), `positionSide`, `buyer`, `maker`, `pair`, `baseQty`, `marginAsset`. 숫자는 문자열.
+
+- 체결 조각마다 한 줄이 온다. 화면은 토스 주문내역처럼 **같은 `orderId` 를 합쳐 주문 한 줄**로 보여 준다(수량·금액·실현손익·수수료 합, 평균가 = 금액 합 ÷ 수량 합).
+- 화면은 1초 주기로 부르지 않고, 사용자가 종목 카드의 "체결내역"을 펼칠 때만 한 번 부른다.
+
 ## 잔고 V3 — `GET /fapi/v3/balance` (가중치 5) — 지금은 안 씀
 
 응답은 배열. 원소 필드: `accountAlias`, `asset`, `balance`, `crossWalletBalance`, `crossUnPnl`, `availableBalance`,

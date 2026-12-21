@@ -74,6 +74,29 @@ class BinanceControllerTest {
     }
 
     @Test
+    fun `종목 체결 내역을 JSON 으로 준다`() {
+        Mockito.`when`(client.trades("SOXLUSDT")).thenReturn(
+            listOf(
+                BinanceTrade(
+                    7L,
+                    java.time.Instant.ofEpochMilli(1000),
+                    true,
+                    BigDecimal("10"),
+                    BigDecimal("405"),
+                    BigDecimal.ZERO,
+                    BigDecimal("0.162"),
+                    "USDT",
+                ),
+            ),
+        )
+
+        mvc.perform(get("/binance/trades").param("symbol", "SOXLUSDT"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].orderId").value(7))
+            .andExpect(jsonPath("$[0].averagePrice").value(40.5))
+    }
+
+    @Test
     fun `조회가 실패하면 502 와 메시지를 준다`() {
         Mockito.`when`(client.account()).thenThrow(IllegalStateException("바이낸스 HTTP 401: Invalid API-key"))
 

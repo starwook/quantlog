@@ -62,6 +62,15 @@
         .card.summary { background: #eef4ff; box-shadow: inset 0 0 0 1px #d3e2fd; } /* border 는 안쪽 폭을 줄여 줄이 어긋나서 그림자로 테두리를 그린다 */
         .card.summary .part { font-size: 13px; font-weight: 700; color: var(--accent, #3182f6); margin-bottom: 6px; }
         .card.summary .divider { border-top: 1px solid #d3e2fd; margin: 16px 0 14px; }
+        /* 종목 카드 아래 체결내역(펼치기). 주문 하나가 한 줄: 왼쪽 시각, 가운데 매수/매도·수량·평균가, 오른쪽 금액·실현손익 */
+        .trade-toggle { display: block; width: 100%; margin-top: 12px; padding: 8px 0 0; border: 0; border-top: 1px solid #eef0f3; background: none; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; }
+        .trades { margin-top: 4px; }
+        .trade { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid #f4f5f7; font-size: 13px; }
+        .trade:first-child { border-top: 0; }
+        .trade .when { width: 64px; color: var(--muted); font-size: 12px; }
+        .trade .what { flex: 1; }
+        .trade .money { text-align: right; }
+        .trade .sub { font-size: 12px; }
         .section { display: flex; align-items: baseline; gap: 6px; margin: 20px 4px 8px; font-size: 15px; font-weight: 700; }
         .section .count { font-size: 13px; color: var(--muted); font-weight: 600; }
         .empty { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 14px; }
@@ -131,6 +140,53 @@
             const cell = (label, value, cls = '', sub = '') =>
                 `<div><span class="label">${label}</span><b class="${cls}">${value}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
 
+            // 종목별 체결내역: 펼친 종목만 불러 둔다. 값 = 'loading' | { error } | 체결 목록. 1초마다 다시 그려도 펼친 상태는 유지된다.
+            const trades = {};
+            let lastView = null;
+
+            async function toggleTrades(symbol) {
+                if (symbol in trades) {
+                    delete trades[symbol];
+                } else {
+                    trades[symbol] = 'loading';
+                    if (lastView) render(lastView);
+                    try {
+                        const res = await fetch('/binance/trades?symbol=' + encodeURIComponent(symbol));
+                        const body = await res.json();
+                        if (!(symbol in trades)) return;
+                        trades[symbol] = res.ok ? body : { error: body.error };
+                    } catch (e) {
+                        if (symbol in trades) trades[symbol] = { error: e.message };
+                    }
+                }
+                if (lastView) render(lastView);
+            }
+
+            const when = (ms) => {
+                const d = new Date(ms);
+                const two = (n) => String(n).padStart(2, '0');
+                return `${d.getMonth() + 1}.${two(d.getDate())}<br>${two(d.getHours())}:${two(d.getMinutes())}`;
+            };
+
+            function tradeRow(t) {
+                const pnl = Number(t.realizedPnl) === 0 ? '' : `<div class="sub ${tone(t.realizedPnl)}">실현 ${signed(t.realizedPnl)}</div>`;
+                return `<div class="trade">
+                    <div class="when">${when(t.time)}</div>
+                    <div class="what"><b class="${t.buy ? 'up' : 'down'}">${t.buy ? '매수' : '매도'}</b> ${price(t.quantity)}개
+                        <div class="sub">평균 ${price(t.averagePrice)} · 수수료 ${num(t.commission, 4)} ${t.commissionAsset}</div></div>
+                    <div class="money">${usdt(t.amount)} USDT${pnl}</div>
+                </div>`;
+            }
+
+            function tradeList(symbol) {
+                const list = trades[symbol];
+                if (list === undefined) return '';
+                if (list === 'loading') return '<div class="trades sub">불러오는 중…</div>';
+                if (list.error) return `<div class="trades sub">조회 실패: ${list.error}</div>`;
+                if (list.length === 0) return '<div class="trades sub">최근 7일 체결이 없습니다.</div>';
+                return `<div class="trades">${list.map(tradeRow).join('')}</div>`;
+            }
+
             // 머리: 종목·롱숏·격리/레버리지. 그 아래 두 칸: 왼쪽 수익금(USDT 크게, 원화 작게) | 오른쪽 수익률(ROI). 아래 3칸 두 줄(수량·평가금·증거금 / 진입가·현재가·청산가).
             function positionCard(p) {
                 const side = p.long ? '<span class="chip up">롱</span>' : '<span class="chip down">숏</span>';
@@ -153,10 +209,13 @@
                         ${cell('현재가', price(p.markPrice))}
                         ${cell('청산가', p.liquidationPrice == null ? '-' : price(p.liquidationPrice), '', p.liquidationPrice == null ? '' : pct(p.liquidationDistancePercent))}
                     </div>
+                    <button class="trade-toggle" onclick="toggleTrades('${p.symbol}')">체결내역 (최근 7일) ${p.symbol in trades ? '▴' : '▾'}</button>
+                    ${tradeList(p.symbol)}
                 </div>`;
             }
 
             function render(view) {
+                lastView = view;
                 const a = view.account;
                 rate = view.usdtKrw;
                 $('balance').textContent = usdt(a.marginBalance) + ' USDT';

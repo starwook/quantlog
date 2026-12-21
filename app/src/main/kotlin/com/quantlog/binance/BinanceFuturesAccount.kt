@@ -143,11 +143,12 @@ data class BinanceFuturesAccount(
                         .filter { it.amount.signum() != 0 }
                         .sortedBy { it.symbol },
             )
-
-        private fun JsonNode.decimal(field: String): BigDecimal {
-            val value = path(field)
-            check(!value.isMissingNode && !value.isNull) { "바이낸스 응답에 $field 가 없습니다" }
-            return BigDecimal(value.asText())
-        }
     }
+}
+
+/** 바이낸스 응답의 숫자 필드(문자열로 온다). 빠지면 0 으로 메우지 않고 실패한다. */
+internal fun JsonNode.decimal(field: String): BigDecimal {
+    val value = path(field)
+    check(!value.isMissingNode && !value.isNull) { "바이낸스 응답에 $field 가 없습니다" }
+    return BigDecimal(value.asText())
 }
