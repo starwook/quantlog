@@ -8,7 +8,7 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `거래 > 바
 | 날짜 | 확인 수준 | 내용 |
 |---|---|---|
 | 2026-12-21 | 공식 문서 | Account Information V3, Futures Account Balance V3, General Info 페이지 |
-| - | 실측 | 아직 안 함 (키 등록 후 첫 조회 때 아래 필드가 실제로 오는지 확인하고 여기 적는다) |
+| 2026-12-22 | 실측 | 조회 전용 키(Enable Reading 만)로 `GET /fapi/v3/account` HTTP 200. 최상위 필드 목록이 아래와 같고, 실제 값에서도 지갑 잔고 + 미실현 손익 = `totalMarginBalance` 였다. 한 번 부른 뒤 `X-MBX-USED-WEIGHT-1M` = 5 |
 
 공식 문서:
 - https://developers.binance.com/docs/derivatives/usds-margined-futures/account/rest-api/Account-Information-V3
