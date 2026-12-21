@@ -57,6 +57,11 @@
         .chip { padding: 2px 6px; border-radius: 6px; background: var(--chip); font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
         .chip.up { background: #fdecee; color: var(--up); }
         .chip.down { background: #e8f1fe; color: var(--down); }
+
+        /* 계좌 요약은 어두운 카드로 포지션 카드와 구분한다. 색 변수만 바꿔 안쪽 규칙은 그대로 쓴다 */
+        .card.summary { background: #191f28; color: #fff; --muted: #9aa4b2; --up: #ff6b78; --down: #6ea8ff; }
+        .section { display: flex; align-items: baseline; gap: 6px; margin: 20px 4px 8px; font-size: 15px; font-weight: 700; }
+        .section .count { font-size: 13px; color: var(--muted); font-weight: 600; }
         .empty { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 14px; }
     </style>
 </head>
@@ -75,7 +80,7 @@
         <div class="msg error" id="error" hidden></div>
 
         <!-- 계좌 요약: 주식 계좌처럼 총 평가금 / 평가손익·수익률 / 증거금·주문 가능·주문 대기 -->
-        <div class="card">
+        <div class="card summary">
             <div class="label">총 평가금</div>
             <div class="total" id="total">-</div>
             <div class="total-krw" id="total-krw"></div>
@@ -95,6 +100,7 @@
         </div>
 
         <!-- 포지션: 종목마다 카드 하나 -->
+        <div class="section">보유 포지션 <span class="count" id="position-count"></span></div>
         <div id="positions"></div>
         <div class="card empty" id="no-positions" hidden>열린 포지션이 없습니다.</div>
 
@@ -154,6 +160,7 @@
                 $('pending').textContent = usdt(a.pendingOrders);
                 $('positions').innerHTML = a.positions.map(positionCard).join('');
                 $('no-positions').hidden = a.positions.length > 0;
+                $('position-count').textContent = a.positions.length + '개';
                 $('updated').textContent = new Date().toLocaleTimeString('ko-KR') + ' 기준'
                     + (rate == null ? '' : ` · 1 USDT = ${rate.toLocaleString('ko-KR')}원 (업비트)`);
             }
