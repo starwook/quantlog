@@ -67,4 +67,13 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `거래 > 바
 | 미실현 손익 | `totalUnrealizedProfit` | 열린 포지션의 평가 손익 |
 | 주문 가능 | `availableBalance` | 새 포지션에 쓸 수 있는 증거금 |
 | 종목 평가금 | `positionRisk[].notional` 절댓값 | 수량 × 현재가(마크 가격). 레버리지가 곱해진 금액이라 **총 평가금에 더하지 않는다** |
+| 수익률 | `unRealizedProfit ÷ (entryPrice × 수량 절댓값) × 100` | 진입가 대비 주가 변화율(레버리지 안 곱함). 바이낸스 앱의 ROI(증거금 대비)와 다르다 |
 | 현재가 / 진입가 / 청산가 | `markPrice` / `entryPrice` / `liquidationPrice` | 청산가 0 이면 `-` |
+
+## 원화 환산 — 업비트 `GET https://api.upbit.com/v1/ticker?markets=KRW-USDT` (키 없음)
+
+화면의 "≈ 원" 값은 업비트에서 USDT 가 원화로 마지막에 거래된 가격(`trade_price`)을 곱한 것이다. 은행 환율이 아니라 국내 거래소 가격이라 김치 프리미엄이 섞여 있다("대충 원화로 얼마" 용도, 2026-12-22 사용자 요청).
+
+- 2026-12-22 실측: HTTP 200. 응답은 배열이고, 원소에 `market`, `trade_price`(숫자, 예: 1355.0), `trade_timestamp` 등이 있다.
+- 응답 헤더 `remaining-req: group=ticker; min=600; sec=9` → 초·분당 남은 호출 수. 화면은 60초 동안 받은 값을 다시 써서 1분에 한 번만 부른다.
+- 업비트 조회가 실패해도 바이낸스 값은 그대로 보이고, 원화 줄만 빠진다.

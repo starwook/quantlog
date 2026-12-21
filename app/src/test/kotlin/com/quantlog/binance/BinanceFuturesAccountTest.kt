@@ -53,6 +53,24 @@ class BinanceFuturesAccountTest {
     }
 
     @Test
+    fun `수익률은 진입가 대비 가격 변화율이고 레버리지를 곱하지 않는다`() {
+        val positions = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk)).positions
+
+        // 롱 0.1개 100000 → 99875: -12.5 / 10000 = -0.125% → 소수 둘째 자리 반올림
+        assertThat(positions[0].returnPercent).isEqualByComparingTo("-0.13")
+        // 숏 2개 3000 → 3010: -20 / 6000 = -0.33%
+        assertThat(positions[1].returnPercent).isEqualByComparingTo("-0.33")
+    }
+
+    @Test
+    fun `업비트 응답에서 USDT 원화 가격을 읽는다`() {
+        val rate = UsdtKrwRate(mapper, Clock.systemUTC())
+
+        assertThat(rate.parse("""[{"market":"KRW-USDT","trade_price":1355.00000000}]""")).isEqualByComparingTo("1355")
+        assertThatThrownBy { rate.parse("[]") }.hasMessageContaining("trade_price")
+    }
+
+    @Test
     fun `필드가 빠지면 0 으로 메우지 않고 실패한다`() {
         assertThatThrownBy { BinanceFuturesAccount.parse(mapper.readTree("""{"totalWalletBalance": "1"}"""), mapper.readTree("[]")) }
             .hasMessageContaining("totalUnrealizedProfit")

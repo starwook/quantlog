@@ -22,6 +22,9 @@ class BinanceControllerTest {
     @MockBean
     lateinit var client: BinanceFuturesClient
 
+    @MockBean
+    lateinit var usdtKrw: UsdtKrwRate
+
     @Test
     fun `키가 없으면 안내만 보이고 조회 스크립트는 없다`() {
         Mockito.`when`(client.configured).thenReturn(false)
@@ -43,14 +46,16 @@ class BinanceControllerTest {
     }
 
     @Test
-    fun `계좌 조회 결과를 JSON 으로 준다`() {
+    fun `계좌와 원화 환산용 USDT 가격을 JSON 으로 준다`() {
+        Mockito.`when`(usdtKrw.current()).thenReturn(BigDecimal("1355"))
         Mockito.`when`(client.account()).thenReturn(
             BinanceFuturesAccount(BigDecimal("1000"), BigDecimal("-12.5"), BigDecimal("987.5"), BigDecimal("700"), emptyList()),
         )
 
         mvc.perform(get("/binance/account"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.marginBalance").value(987.5))
+            .andExpect(jsonPath("$.account.marginBalance").value(987.5))
+            .andExpect(jsonPath("$.usdtKrw").value(1355))
     }
 
     @Test
