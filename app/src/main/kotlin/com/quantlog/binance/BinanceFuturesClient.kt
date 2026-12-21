@@ -65,6 +65,6 @@ class BinanceFuturesClient(
 
     private companion object {
         const val RECV_WINDOW = 10_000
-        val TTL: Duration = Duration.ofSeconds(5)
+        val TTL: Duration = Duration.ofSeconds(1)
     }
 }

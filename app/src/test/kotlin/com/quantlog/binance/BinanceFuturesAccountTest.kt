@@ -12,7 +12,7 @@ class BinanceFuturesAccountTest {
     private val account =
         """
         {"totalWalletBalance": "1000.00000000", "totalUnrealizedProfit": "-12.50000000",
-         "totalMarginBalance": "987.50000000", "availableBalance": "700.00000000", "assets": [], "positions": []}
+         "totalMarginBalance": "987.50000000", "availableBalance": "700.00000000", "totalInitialMargin": "287.50", "assets": [], "positions": []}
         """.trimIndent()
 
     // 2026-12-22 실측한 positionRisk 형식: 숫자는 문자열, unRealizedProfit 은 대문자 R, notional = 수량 × 마크 가격(숏은 음수).
@@ -20,11 +20,11 @@ class BinanceFuturesAccountTest {
         """
         [
           {"symbol": "ETHUSDT", "positionSide": "BOTH", "positionAmt": "-2.000", "entryPrice": "3000", "markPrice": "3010",
-           "notional": "-6020.00", "liquidationPrice": "3300.5", "unRealizedProfit": "-20.00"},
+           "notional": "-6020.00", "positionInitialMargin": "602.00", "isolatedWallet": "0", "maintMargin": "30.1", "liquidationPrice": "3300.5", "unRealizedProfit": "-20.00"},
           {"symbol": "BTCUSDT", "positionSide": "BOTH", "positionAmt": "0.100", "entryPrice": "100000", "markPrice": "99875",
-           "notional": "9987.50", "liquidationPrice": "0", "unRealizedProfit": "-12.50"},
+           "notional": "9987.50", "positionInitialMargin": "998.75", "isolatedWallet": "1000.00", "maintMargin": "49.9375", "liquidationPrice": "0", "unRealizedProfit": "-12.50"},
           {"symbol": "XRPUSDT", "positionSide": "BOTH", "positionAmt": "0", "entryPrice": "0", "markPrice": "2",
-           "notional": "0", "liquidationPrice": "0", "unRealizedProfit": "0"}
+           "notional": "0", "positionInitialMargin": "0", "isolatedWallet": "0", "maintMargin": "0", "liquidationPrice": "0", "unRealizedProfit": "0"}
         ]
         """.trimIndent()
 
@@ -36,6 +36,7 @@ class BinanceFuturesAccountTest {
         assertThat(parsed.walletBalance).isEqualByComparingTo("1000")
         assertThat(parsed.unrealizedProfit).isEqualByComparingTo("-12.5")
         assertThat(parsed.availableBalance).isEqualByComparingTo("700")
+        assertThat(parsed.initialMargin).isEqualByComparingTo("287.5")
     }
 
     @Test
@@ -53,13 +54,25 @@ class BinanceFuturesAccountTest {
     }
 
     @Test
-    fun `수익률은 진입가 대비 가격 변화율이고 레버리지를 곱하지 않는다`() {
+    fun `ROI 는 미실현 손익을 포지션 증거금으로 나눈 값이고 격리면 넣어 둔 증거금과 증거금 비율을 쓴다`() {
         val positions = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk)).positions
+        val btc = positions[0]
+        val eth = positions[1]
 
-        // 롱 0.1개 100000 → 99875: -12.5 / 10000 = -0.125% → 소수 둘째 자리 반올림
-        assertThat(positions[0].returnPercent).isEqualByComparingTo("-0.13")
-        // 숏 2개 3000 → 3010: -20 / 6000 = -0.33%
-        assertThat(positions[1].returnPercent).isEqualByComparingTo("-0.33")
+        // 격리 롱 10배: -12.5 / 998.75 = -1.25%, 증거금 비율 = 49.9375 / (1000 - 12.5) = 5.06%
+        assertThat(btc.long).isTrue()
+        assertThat(btc.isolated).isTrue()
+        assertThat(btc.leverage).isEqualTo(10)
+        assertThat(btc.margin).isEqualByComparingTo("1000")
+        assertThat(btc.roiPercent).isEqualByComparingTo("-1.25")
+        assertThat(btc.marginRatioPercent).isEqualByComparingTo("5.06")
+        // 교차 숏 10배: -20 / 602 = -3.32%, 증거금은 포지션 증거금, 증거금 비율은 계좌 전체라 없음
+        assertThat(eth.long).isFalse()
+        assertThat(eth.isolated).isFalse()
+        assertThat(eth.leverage).isEqualTo(10)
+        assertThat(eth.margin).isEqualByComparingTo("602")
+        assertThat(eth.roiPercent).isEqualByComparingTo("-3.32")
+        assertThat(eth.marginRatioPercent).isNull()
     }
 
     @Test

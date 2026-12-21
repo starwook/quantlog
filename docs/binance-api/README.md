@@ -63,11 +63,11 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `거래 > 바
 | 화면 | 필드 | 뜻 |
 |---|---|---|
 | **총 평가금** | `totalMarginBalance` | 지갑 잔고 + 미실현 손익. 지금 다 정리하면 남는 돈에 가장 가깝다 |
-| 지갑 잔고(예수금) | `totalWalletBalance` | 입금 + 실현 손익 − 수수료 |
+| 지갑 잔고 | `totalWalletBalance` | 입금 + 실현 손익 − 수수료. 증거금으로 묶인 돈도 들어 있어 주식의 예수금과 다르다(2026-12-22 정정: 처음엔 "예수금"이라 붙였음) |
+| 증거금 | `totalInitialMargin` / `positionRisk[].initialMargin` | 포지션·미체결 주문에 묶인 돈(합계 / 종목별) |
 | 미실현 손익 | `totalUnrealizedProfit` | 열린 포지션의 평가 손익 |
-| 주문 가능 | `availableBalance` | 새 포지션에 쓸 수 있는 증거금 |
+| 주문 가능 | `availableBalance` | 새 포지션에 쓸 수 있는 남은 돈. 주식 예수금에 가장 가깝다 |
 | 종목 평가금 | `positionRisk[].notional` 절댓값 | 수량 × 현재가(마크 가격). 레버리지가 곱해진 금액이라 **총 평가금에 더하지 않는다** |
-| 수익률 | `unRealizedProfit ÷ (entryPrice × 수량 절댓값) × 100` | 진입가 대비 주가 변화율(레버리지 안 곱함). 바이낸스 앱의 ROI(증거금 대비)와 다르다 |
 | 현재가 / 진입가 / 청산가 | `markPrice` / `entryPrice` / `liquidationPrice` | 청산가 0 이면 `-` |
 
 ## 원화 환산 — 업비트 `GET https://api.upbit.com/v1/ticker?markets=KRW-USDT` (키 없음)
@@ -75,5 +75,27 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `거래 > 바
 화면의 "≈ 원" 값은 업비트에서 USDT 가 원화로 마지막에 거래된 가격(`trade_price`)을 곱한 것이다. 은행 환율이 아니라 국내 거래소 가격이라 김치 프리미엄이 섞여 있다("대충 원화로 얼마" 용도, 2026-12-22 사용자 요청).
 
 - 2026-12-22 실측: HTTP 200. 응답은 배열이고, 원소에 `market`, `trade_price`(숫자, 예: 1355.0), `trade_timestamp` 등이 있다.
-- 응답 헤더 `remaining-req: group=ticker; min=600; sec=9` → 초·분당 남은 호출 수. 화면은 60초 동안 받은 값을 다시 써서 1분에 한 번만 부른다.
+- 응답 헤더 `remaining-req: group=ticker; min=600; sec=9` → 한 번 부른 뒤 초당 9번 남음(초당 10번, 분당 600번). 1초 동안은 받은 값을 다시 써서 초당 1번만 부른다.
 - 업비트 조회가 실패해도 바이낸스 값은 그대로 보이고, 원화 줄만 빠진다.
+
+## 갱신 주기 (2026-12-22 사용자: 한도 안에서 최대한 짧게)
+
+화면은 **1초마다** 다시 읽고, 서버도 1초 동안은 받은 값을 다시 써서 탭을 여러 개 열어도 호출이 늘지 않는다.
+
+- 바이낸스: `GET /fapi/v1/exchangeInfo` 의 `rateLimits` 를 2026-12-22 실측 → `REQUEST_WEIGHT` **분당 2400**(IP 기준). 한 번 갱신에 계좌 정보(5) + 포지션 위험(가중치 문서 확인 안 함, 5로 잡음) ≈ 10 → 1초 주기면 분당 약 600, 한도의 25%.
+- 업비트: 초당 10번, 분당 600번(응답 헤더 `remaining-req` 실측) → 1초 주기면 분당 60번.
+- 더 짧게(1초 미만) 하려면 폴링 대신 웹소켓(바이낸스 유저 데이터 스트림)으로 바꿔야 한다 — 지금은 안 함.
+
+## 포지션 카드 (2026-12-22 바이낸스 앱 화면과 대조해 확인)
+
+사용자가 보낸 바이낸스 앱 포지션 화면(NVDAUSDT·SOXLUSDT, 격리 10배)의 숫자와 같은 시각의 `positionRisk` 응답을 대조해 아래 식을 확인했다.
+
+| 화면 | 식 | 대조 |
+|---|---|---|
+| ROI | `unRealizedProfit ÷ positionInitialMargin × 100` | 앱 +22.92 / 141.61 = 16.19% 와 일치. (`initialMargin` 은 미체결 주문 증거금 `openOrderInitialMargin` 까지 더해져 분모로 쓰면 틀린다) |
+| 레버리지 | `notional ÷ positionInitialMargin` | 두 포지션 모두 10.00 |
+| 증거금 | 격리: `isolatedWallet` / 교차: `positionInitialMargin` | 앱 Margin 138.68·311.89 = `isolatedWallet` |
+| 증거금 비율 | 격리: `maintMargin ÷ (isolatedWallet + unRealizedProfit)` | 앱 8.75%·9.96% 와 0.02%p 안쪽(시각 차이). 교차는 계좌 전체 기준이라 안 보여 준다 |
+| 격리 여부 | `isolatedWallet ≠ 0` | V3 응답에는 `marginType`·`leverage` 필드가 없다 |
+
+- 포지션별 실현 손익(앱의 Realized PNL)은 이 응답에 없다 — 거래 내역 API 가 필요해 지금은 안 보여 준다.

@@ -53,6 +53,6 @@ class UsdtKrwRate(
 
     private companion object {
         const val URL = "https://api.upbit.com/v1/ticker?markets=KRW-USDT"
-        val TTL: Duration = Duration.ofSeconds(60)
+        val TTL: Duration = Duration.ofSeconds(1)
     }
 }

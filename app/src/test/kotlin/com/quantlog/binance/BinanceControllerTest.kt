@@ -49,7 +49,14 @@ class BinanceControllerTest {
     fun `계좌와 원화 환산용 USDT 가격을 JSON 으로 준다`() {
         Mockito.`when`(usdtKrw.current()).thenReturn(BigDecimal("1355"))
         Mockito.`when`(client.account()).thenReturn(
-            BinanceFuturesAccount(BigDecimal("1000"), BigDecimal("-12.5"), BigDecimal("987.5"), BigDecimal("700"), emptyList()),
+            BinanceFuturesAccount(
+                BigDecimal("1000"),
+                BigDecimal("-12.5"),
+                BigDecimal("987.5"),
+                BigDecimal("700"),
+                BigDecimal("287.5"),
+                emptyList(),
+            ),
         )
 
         mvc.perform(get("/binance/account"))

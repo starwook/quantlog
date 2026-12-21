@@ -9,6 +9,7 @@
             --bg: #f2f3f5;
             --card: #ffffff;
             --border: #eceef1;
+            --chip: #f2f3f5;
             --text: #191f28;
             --muted: #8b95a1;
             --err: #f04452;
@@ -22,25 +23,40 @@
             background: var(--bg);
             color: var(--text);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Pretendard, sans-serif;
+            font-variant-numeric: tabular-nums;
         }
         main { max-width: 720px; margin: 0 auto; }
         h1 { font-size: 18px; margin: 0 0 4px; font-weight: 700; }
-        .note { font-size: 12px; color: var(--muted); margin: 0 0 16px; line-height: 1.5; }
-        .card { background: var(--card); border-radius: 16px; margin-bottom: 12px; padding: 16px 20px; }
+        .note { font-size: 12px; color: var(--muted); margin: 0 0 16px; }
+        .card { background: var(--card); border-radius: 16px; margin-bottom: 12px; padding: 18px 20px; }
         .msg { padding: 12px 16px; border-radius: 12px; margin-bottom: 12px; font-size: 14px; background: var(--card); }
         .msg.error { color: var(--err); }
         .label { font-size: 13px; color: var(--muted); }
-        .total { font-size: 30px; font-weight: 700; margin: 4px 0 2px; }
-        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
-        .grid b { display: block; font-size: 16px; margin-top: 2px; }
-        #margin-krw { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+        .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
         .up { color: var(--up); }
         .down { color: var(--down); }
-        table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        th, td { padding: 8px 4px; text-align: right; border-bottom: 1px solid var(--border); }
-        th:first-child, td:first-child { text-align: left; }
-        th { font-size: 12px; color: var(--muted); font-weight: 600; }
-        .empty { padding: 16px 0; text-align: center; color: var(--muted); font-size: 14px; }
+
+        /* 계좌 요약 */
+        .total { font-size: 30px; font-weight: 700; margin: 4px 0 2px; }
+        .total-krw { font-size: 15px; font-weight: 600; }
+
+        /* 값 칸: 라벨 위, 값 아래. 3칸이면 마지막 칸은 오른쪽 정렬 */
+        .cells { display: grid; gap: 14px 8px; margin-top: 16px; }
+        .cells.two { grid-template-columns: repeat(2, 1fr); }
+        .cells.three { grid-template-columns: repeat(3, 1fr); }
+        .cells.three > div:nth-child(3n) { text-align: right; }
+        .cells b { display: block; font-size: 16px; font-weight: 600; margin-top: 4px; }
+
+        /* 포지션 카드 */
+        .pos-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .pos-head .symbol { font-size: 18px; font-weight: 700; margin-right: 2px; }
+        .chip { padding: 3px 8px; border-radius: 6px; background: var(--chip); font-size: 12px; font-weight: 600; color: var(--muted); }
+        .chip.up { background: #fdecee; color: var(--up); }
+        .chip.down { background: #e8f1fe; color: var(--down); }
+        .pnl-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 14px; }
+        .pnl-row .right { text-align: right; }
+        .big { font-size: 24px; font-weight: 700; margin-top: 2px; }
+        .empty { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 14px; }
     </style>
 </head>
 <body>
@@ -48,11 +64,7 @@
     <nav th:replace="~{fragments/nav :: menu('binance')}"></nav>
 
     <h1>바이낸스 선물</h1>
-    <p class="note">
-        USDⓈ-M 선물 계좌입니다. 단위는 USDT, 10초마다 새로 읽습니다. 원화(≈)는 업비트 USDT 가격으로 곱한 대략값입니다.
-        수익률은 진입가 대비 가격 변화율(레버리지 안 곱함)입니다.
-        총 평가금 = 지갑 잔고(예수금) + 미실현 손익. 종목 평가금(수량 × 현재가)은 레버리지가 곱해진 금액이라 총 평가금에 더하지 않습니다.
-    </p>
+    <p class="note">1초마다 갱신. 원화(≈)는 업비트 USDT 시세로 바꾼 대략값입니다.</p>
 
     <div class="msg" th:unless="${configured}">
         바이낸스 키가 없습니다. <code>application-local.yml</code> 의 <code>quantlog.binance.api-key / api-secret</code>(조회 전용 키)을 채우고 앱을 다시 띄우세요.
@@ -61,57 +73,78 @@
     <th:block th:if="${configured}">
         <div class="msg error" id="error" hidden></div>
 
+        <!-- 계좌 요약 -->
         <div class="card">
-            <div class="label">총 평가금</div>
+            <div class="label">총 평가금 (지금 다 정리하면 남는 돈)</div>
             <div class="total" id="margin">-</div>
-            <div id="margin-krw"></div>
-            <div class="label" id="updated">불러오는 중…</div>
-            <div class="grid">
-                <div><span class="label">지갑 잔고(예수금)</span><b id="wallet">-</b></div>
-                <div><span class="label">미실현 손익</span><b id="pnl">-</b><span class="label" id="pnl-krw"></span></div>
-                <div><span class="label">주문 가능</span><b id="available">-</b></div>
+            <div class="total-krw" id="margin-krw"></div>
+            <div class="cells two">
+                <div><span class="label">지갑 잔고</span><b id="wallet">-</b><div class="sub">입금 + 실현 손익</div></div>
+                <div><span class="label">미실현 손익</span><b id="pnl">-</b><div class="sub" id="pnl-krw"></div></div>
+                <div><span class="label">증거금</span><b id="initial-margin">-</b><div class="sub">포지션·주문에 묶인 돈</div></div>
+                <div><span class="label">주문 가능</span><b id="available">-</b><div class="sub">남은 돈</div></div>
             </div>
+            <div class="sub" id="updated" style="margin-top: 14px;">불러오는 중…</div>
         </div>
 
-        <div class="card">
-            <div class="label" style="margin-bottom: 8px;">포지션</div>
-            <div style="overflow-x: auto;">
-            <table>
-                <thead><tr><th>심볼</th><th>수량</th><th>현재가<br>진입가</th><th>평가금</th><th>청산가</th><th>미실현 손익<br>수익률</th></tr></thead>
-                <tbody id="positions"></tbody>
-            </table>
-            </div>
-            <div class="empty" id="no-positions" hidden>열린 포지션이 없습니다.</div>
-        </div>
+        <!-- 포지션: 종목마다 카드 하나 -->
+        <div id="positions"></div>
+        <div class="card empty" id="no-positions" hidden>열린 포지션이 없습니다.</div>
 
         <script>
             const $ = (id) => document.getElementById(id);
-            const usdt = (v) => Number(v).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const num = (v, digits) => Number(v).toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+            const usdt = (v) => num(v, 2);
+            const price = (v) => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 5 });
             const signed = (v) => (Number(v) > 0 ? '+' : '') + usdt(v);
-            const price = (v) => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 4 });
-            const pct = (v) => (v == null ? '-' : (Number(v) > 0 ? '+' : '') + Number(v).toFixed(2) + '%');
-            let rate = null; // USDT 1개의 원화 가격. 못 받았으면 원화 표시를 뺀다
-            const krw = (v) => (rate == null ? '' : '≈ ' + Math.round(Number(v) * rate).toLocaleString('ko-KR') + '원');
+            const pct = (v) => (v == null ? '-' : (Number(v) > 0 ? '+' : '') + num(v, 2) + '%');
             const tone = (v) => (Number(v) > 0 ? 'up' : Number(v) < 0 ? 'down' : '');
+            let rate = null; // USDT 1개의 원화 가격(업비트). 못 받았으면 원화 표시를 뺀다
+            const krw = (v) => (rate == null ? '' : '≈ ' + Math.round(Number(v) * rate).toLocaleString('ko-KR') + '원');
+
+            const cell = (label, value, cls = '', sub = '') =>
+                `<div><span class="label">${label}</span><b class="${cls}">${value}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+
+            function positionCard(p) {
+                const side = p.long ? '<span class="chip up">롱</span>' : '<span class="chip down">숏</span>';
+                const mode = `<span class="chip">${p.isolated ? '격리' : '교차'}${p.leverage == null ? '' : ' ' + p.leverage + '배'}</span>`;
+                return `<div class="card">
+                    <div class="pos-head"><span class="symbol">${p.symbol}</span>${side}${mode}</div>
+                    <div class="pnl-row">
+                        <div><span class="label">미실현 손익 (USDT)</span>
+                            <div class="big ${tone(p.unrealizedProfit)}">${signed(p.unrealizedProfit)}</div>
+                            <div class="sub">${krw(p.unrealizedProfit)}</div></div>
+                        <div class="right"><span class="label">ROI</span>
+                            <div class="big ${tone(p.roiPercent)}">${pct(p.roiPercent)}</div>
+                            <div class="sub">&nbsp;</div></div>
+                    </div>
+                    <div class="cells three">
+                        ${cell('수량', price(Math.abs(p.amount)))}
+                        ${cell('증거금 (USDT)', usdt(p.margin))}
+                        ${cell('증거금 비율', p.marginRatioPercent == null ? '-' : num(p.marginRatioPercent, 2) + '%', '', p.isolated ? '100%면 청산' : '교차는 계좌 전체')}
+                        ${cell('진입가', price(p.entryPrice))}
+                        ${cell('현재가', price(p.markPrice))}
+                        ${cell('청산가', p.liquidationPrice == null ? '-' : price(p.liquidationPrice))}
+                        ${cell('평가금 (수량 × 현재가)', usdt(p.value), '', krw(p.value))}
+                    </div>
+                </div>`;
+            }
 
             function render(view) {
                 const a = view.account;
                 rate = view.usdtKrw;
-                $('margin-krw').textContent = krw(a.marginBalance) + (rate == null ? '' : ` (1 USDT = ${rate.toLocaleString('ko-KR')}원)`);
-                $('pnl-krw').textContent = krw(a.unrealizedProfit);
                 $('margin').textContent = usdt(a.marginBalance) + ' USDT';
+                $('margin-krw').textContent = krw(a.marginBalance);
                 $('wallet').textContent = usdt(a.walletBalance);
                 $('pnl').textContent = signed(a.unrealizedProfit);
                 $('pnl').className = tone(a.unrealizedProfit);
+                $('pnl-krw').textContent = krw(a.unrealizedProfit);
+                $('initial-margin').textContent = usdt(a.initialMargin);
                 $('available').textContent = usdt(a.availableBalance);
-                $('positions').innerHTML = a.positions.map((p) =>
-                    `<tr><td>${p.symbol}${p.side === 'BOTH' ? '' : ' ' + p.side}</td><td>${p.amount}</td>` +
-                    `<td>${price(p.markPrice)}<br><span class="label">${price(p.entryPrice)}</span></td>` +
-                    `<td>${usdt(p.value)}<br><span class="label">${krw(p.value)}</span></td>` +
-                    `<td>${p.liquidationPrice == null ? '-' : price(p.liquidationPrice)}</td>` +
-                    `<td class="${tone(p.unrealizedProfit)}">${signed(p.unrealizedProfit)}<br>${pct(p.returnPercent)}</td></tr>`).join('');
+                $('positions').innerHTML = a.positions.map(positionCard).join('');
                 $('no-positions').hidden = a.positions.length > 0;
-                $('updated').textContent = new Date().toLocaleTimeString('ko-KR') + ' 기준';
+                $('updated').textContent = new Date().toLocaleTimeString('ko-KR') + ' 기준'
+                    + (rate == null ? '' : ` · 1 USDT = ${rate.toLocaleString('ko-KR')}원 (업비트)`);
             }
 
             // 실패하면 마지막 값은 그대로 두고 오류만 띄운다. 다음 주기에 다시 부른다.
@@ -129,7 +162,7 @@
             }
 
             load();
-            setInterval(load, 10000);
+            setInterval(load, 1000);
         </script>
     </th:block>
 </main>
