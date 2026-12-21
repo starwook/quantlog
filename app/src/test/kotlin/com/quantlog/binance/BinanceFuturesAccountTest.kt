@@ -12,7 +12,7 @@ class BinanceFuturesAccountTest {
     private val account =
         """
         {"totalWalletBalance": "2000.00000000", "totalUnrealizedProfit": "-32.50000000",
-         "totalMarginBalance": "1967.50000000", "availableBalance": "300.00000000", "assets": [], "positions": []}
+         "totalMarginBalance": "1967.50000000", "availableBalance": "300.00000000", "totalOpenOrderInitialMargin": "98.00", "assets": [], "positions": []}
         """.trimIndent()
 
     // 2026-12-22 실측한 positionRisk 형식: 숫자는 문자열, unRealizedProfit 은 대문자 R, notional = 수량 × 마크 가격(숏은 음수).
@@ -88,7 +88,7 @@ class BinanceFuturesAccountTest {
 
         // 증거금 = 격리 BTC 1000(넣어 둔 증거금) + 교차 ETH 602(포지션 증거금) = 1602
         assertThat(parsed.invested).isEqualByComparingTo("1602")
-        // 주문 대기 = 지갑 2000 − 증거금 1602 − 주문 가능 300 = 98
+        // 주문 대기 = totalOpenOrderInitialMargin 그대로(격리만 있으면 지갑 2000 − 증거금 1602 − 주문 가능 300 = 98 과 같다)
         assertThat(parsed.pendingOrders).isEqualByComparingTo("98")
         // 총 평가금 = 1967.5 − 98 = 1869.5 (= 증거금 1602 + 평가손익 -32.5 + 주문 가능 300)
         assertThat(parsed.totalValue).isEqualByComparingTo("1869.5")

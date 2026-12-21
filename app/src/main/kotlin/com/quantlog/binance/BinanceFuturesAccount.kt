@@ -79,13 +79,12 @@ data class BinanceFuturesAccount(
     val unrealizedProfit: BigDecimal,
     val marginBalance: BigDecimal,
     val availableBalance: BigDecimal,
+    /** 미체결 주문에 잡혀 있는 돈(`totalOpenOrderInitialMargin`). */
+    val pendingOrders: BigDecimal,
     val positions: List<BinancePosition>,
 ) {
     /** 증거금 = 포지션마다 넣어 둔 증거금 합계(주식의 매입금액 자리). */
     val invested: BigDecimal get() = positions.fold(BigDecimal.ZERO) { sum, it -> sum.add(it.margin) }
-
-    /** 미체결 주문에 잡혀 있는 돈 = 지갑 잔고 − 증거금 − 주문 가능. */
-    val pendingOrders: BigDecimal get() = walletBalance.subtract(invested).subtract(availableBalance).max(BigDecimal.ZERO)
 
     /** 총 평가금 = 바이낸스 [marginBalance](지갑 잔고 + 평가손익)에서 주문 대기를 뺀 값. */
     val totalValue: BigDecimal get() = marginBalance.subtract(pendingOrders)
@@ -108,6 +107,7 @@ data class BinanceFuturesAccount(
                 unrealizedProfit = account.decimal("totalUnrealizedProfit"),
                 marginBalance = account.decimal("totalMarginBalance"),
                 availableBalance = account.decimal("availableBalance"),
+                pendingOrders = account.decimal("totalOpenOrderInitialMargin"),
                 positions =
                     positionRisk
                         .map {
