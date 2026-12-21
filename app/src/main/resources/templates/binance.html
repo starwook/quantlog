@@ -72,7 +72,7 @@
     <nav th:replace="~{fragments/nav :: menu('binance')}"></nav>
 
     <h1>바이낸스 선물</h1>
-    <p class="note">1초마다 갱신. 원화(≈)는 업비트 USDT 시세로 바꾼 대략값. 수익률은 증거금 대비(ROI).</p>
+    <p class="note">1초마다 갱신. 원화(≈)는 대략값. 수익률은 증거금 대비(ROI).</p>
 
     <div class="msg" th:unless="${configured}">
         바이낸스 키가 없습니다. <code>application-local.yml</code> 의 <code>quantlog.binance.api-key / api-secret</code>(조회 전용 키)을 채우고 앱을 다시 띄우세요.
@@ -177,7 +177,7 @@
                 $('no-positions').hidden = a.positions.length > 0;
                 $('position-count').textContent = a.positions.length + '개';
                 $('updated').textContent = new Date().toLocaleTimeString('ko-KR') + ' 기준'
-                    + (rate == null ? '' : ` · 1 USDT = ${rate.toLocaleString('ko-KR')}원 (업비트)`);
+                    + (rate == null ? '' : ` · 1 USDT = ${rate.toLocaleString('ko-KR')}원`);
             }
 
             // 실패하면 마지막 값은 그대로 두고 오류만 띄운다. 다음 주기에 다시 부른다.
