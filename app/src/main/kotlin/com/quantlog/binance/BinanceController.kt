@@ -1,0 +1,33 @@
+package com.quantlog.binance
+
+import mu.KotlinLogging
+import org.springframework.http.ResponseEntity
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.ResponseBody
+
+private val log = KotlinLogging.logger {}
+
+/** 거래 > 바이낸스: 선물 계좌 총 평가금(지갑 잔고 + 미실현 손익)과 포지션. 화면이 10초마다 [account] 를 다시 부른다. */
+@Controller
+class BinanceController(private val client: BinanceFuturesClient) {
+    @GetMapping("/binance")
+    fun page(model: Model): String {
+        model.addAttribute("configured", client.configured)
+        return "binance"
+    }
+
+    /** 실패하면 502 와 메시지를 돌려준다. 화면은 마지막 값을 두고 오류만 보여 준 뒤 다음 주기에 다시 부른다. */
+    @GetMapping("/binance/account")
+    @ResponseBody
+    fun account(): ResponseEntity<Any> =
+        runCatching { client.account() }
+            .fold(
+                onSuccess = { ResponseEntity.ok(it) },
+                onFailure = {
+                    log.warn { "[바이낸스] 계좌 조회 실패: ${it.message}" }
+                    ResponseEntity.status(502).body(mapOf("error" to (it.message ?: it.javaClass.simpleName)))
+                },
+            )
+}

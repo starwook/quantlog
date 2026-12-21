@@ -1,0 +1,64 @@
+package com.quantlog.binance
+
+import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
+import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.math.BigDecimal
+
+@WebMvcTest(BinanceController::class)
+class BinanceControllerTest {
+    @Autowired
+    lateinit var mvc: MockMvc
+
+    @MockBean
+    lateinit var client: BinanceFuturesClient
+
+    @Test
+    fun `키가 없으면 안내만 보이고 조회 스크립트는 없다`() {
+        Mockito.`when`(client.configured).thenReturn(false)
+
+        mvc.perform(get("/binance"))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("바이낸스 키가 없습니다")))
+            .andExpect(content().string(not(containsString("/binance/account"))))
+    }
+
+    @Test
+    fun `키가 있으면 화면이 계좌를 주기적으로 불러온다`() {
+        Mockito.`when`(client.configured).thenReturn(true)
+
+        mvc.perform(get("/binance"))
+            .andExpect(status().isOk)
+            .andExpect(content().string(containsString("/binance/account")))
+            .andExpect(content().string(containsString("총 평가금")))
+    }
+
+    @Test
+    fun `계좌 조회 결과를 JSON 으로 준다`() {
+        Mockito.`when`(client.account()).thenReturn(
+            BinanceFuturesAccount(BigDecimal("1000"), BigDecimal("-12.5"), BigDecimal("987.5"), BigDecimal("700"), emptyList()),
+        )
+
+        mvc.perform(get("/binance/account"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.marginBalance").value(987.5))
+    }
+
+    @Test
+    fun `조회가 실패하면 502 와 메시지를 준다`() {
+        Mockito.`when`(client.account()).thenThrow(IllegalStateException("바이낸스 HTTP 401: Invalid API-key"))
+
+        mvc.perform(get("/binance/account"))
+            .andExpect(status().isBadGateway)
+            .andExpect(jsonPath("$.error").value("바이낸스 HTTP 401: Invalid API-key"))
+    }
+}
