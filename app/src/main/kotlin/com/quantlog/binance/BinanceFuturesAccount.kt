@@ -21,6 +21,7 @@ data class BinanceProperties(
  * - [positionInitialMargin] = 지금 포지션에 필요한 증거금(평가금 ÷ 레버리지, 미체결 주문분 제외). ROI·레버리지의 분모다.
  * - [isolatedWallet] = 격리 포지션에 넣어 둔 증거금(교차면 0). 바이낸스 앱의 "Margin" 이 이 값이다.
  * - [liquidationPrice] 는 청산가가 없으면(0) null.
+ * - [dayOpenPrice] = 오늘(한국 시간 09:00 시작) 시가. positionRisk 에는 없어 [BinanceFuturesClient] 가 채우고, 못 받으면 null.
  */
 data class BinancePosition(
     val symbol: String,
@@ -33,6 +34,7 @@ data class BinancePosition(
     val isolatedWallet: BigDecimal,
     val liquidationPrice: BigDecimal?,
     val unrealizedProfit: BigDecimal,
+    val dayOpenPrice: BigDecimal? = null,
 ) {
     val isolated: Boolean get() = isolatedWallet.signum() != 0
 
@@ -66,6 +68,10 @@ data class BinancePosition(
      */
     val liquidationDistancePercent: BigDecimal?
         get() = liquidationPrice?.let { percent(it.subtract(markPrice), markPrice) }
+
+    /** 오늘 등락률(%) = 오늘 시가 대비 현재가. 바이낸스 앱의 24시간 등락률과는 기준이 다르다. 시가가 없으면 null. */
+    val dayChangePercent: BigDecimal?
+        get() = dayOpenPrice?.let { percent(markPrice.subtract(it), it) }
 
     private fun percent(
         numerator: BigDecimal,

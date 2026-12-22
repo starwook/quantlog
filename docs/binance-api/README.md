@@ -84,6 +84,7 @@ quantlog 는 바이낸스 선물 계좌의 **잔고만 조회**해 `바이낸스
 | (안 씀) `totalInitialMargin` | | 현재가 기준 포지션 증거금 + 미체결 주문 증거금이라 실제 넣은 돈과 달라 헷갈려서 화면에서 뺐다(2026-12-22 정정). 지갑 잔고를 "예수금"이라 부른 것도 정정 |
 | 종목 평가금 | `positionRisk[].notional` 절댓값 | 수량 × 현재가(마크 가격). 증거금과 무관. 합이 총 평가금 |
 | 현재가 / 진입가 / 청산가 | `markPrice` / `entryPrice` / `liquidationPrice` | 청산가 0 이면 `-` |
+| 현재가 밑 "오늘 -N%" | (`markPrice` − 오늘 시가) ÷ 오늘 시가 | 2026-12-23 사용자 요청. 시가 = `GET /fapi/v1/klines?interval=1d` 의 오늘 봉(실측: 키 없이 됨, 원소 `[시작 시각, 시가, ...]`, UTC 0시 = 한국 시간 09:00 시작). 종목마다 하루 한 번만 부른다. 바이낸스 앱의 24시간 등락률(`ticker/24hr`)과는 기준이 달라 값이 다르다 |
 
 ## 원화 환산 — 업비트 `GET https://api.upbit.com/v1/ticker?markets=KRW-USDT` (키 없음)
 
