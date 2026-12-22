@@ -11,12 +11,13 @@ import java.nio.charset.StandardCharsets
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
  * 바이낸스 선물 계좌를 조회한다: 합계는 `GET /fapi/v3/account`, 포지션(현재가·청산가)은 `GET /fapi/v3/positionRisk`,
- * 종목별 체결 내역은 `GET /fapi/v1/userTrades`(최근 7일, 최대 1000건).
+ * 종목별 체결 내역은 `GET /fapi/v1/userTrades`(최근 7일, 최대 1000건), 청산가 계산용 유지 증거금 구간은 `GET /fapi/v1/leverageBracket`.
  * 사양: docs/binance-api/README.md. 주문 기능은 없다.
  * 화면을 여러 개 열어도 호출이 늘지 않게 [TTL] 동안은 받은 값을 다시 쓴다. 실패는 예외로 알린다(화면이 메시지를 보여 준다).
  */
@@ -27,6 +28,7 @@ class BinanceFuturesClient(
     private val clock: Clock,
 ) {
     private val http: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
+    private val brackets = ConcurrentHashMap<String, Pair<Instant, BinanceMaintenanceBrackets>>()
     private var cached: Pair<Instant, BinanceFuturesAccount>? = null
 
     val configured: Boolean get() = properties.configured
@@ -45,6 +47,16 @@ class BinanceFuturesClient(
         check(configured) { "바이낸스 키가 설정되지 않았습니다" }
         require(SYMBOL.matches(symbol)) { "종목 이름이 올바르지 않습니다: $symbol" }
         return BinanceTrade.parse(get("/fapi/v1/userTrades", clock.instant(), "symbol=$symbol&limit=$TRADE_LIMIT&"))
+    }
+
+    /** 종목의 유지 증거금 구간. 거의 바뀌지 않아 [BRACKET_TTL] 동안 다시 쓴다(계산 창이 열려 있으면 1초마다 필요하다). */
+    fun maintenanceBrackets(symbol: String): BinanceMaintenanceBrackets {
+        check(configured) { "바이낸스 키가 설정되지 않았습니다" }
+        require(SYMBOL.matches(symbol)) { "종목 이름이 올바르지 않습니다: $symbol" }
+        val now = clock.instant()
+        brackets[symbol]?.let { (at, value) -> if (Duration.between(at, now) < BRACKET_TTL) return value }
+        return BinanceMaintenanceBrackets.parse(get("/fapi/v1/leverageBracket", now, "symbol=$symbol&"))
+            .also { brackets[symbol] = now to it }
     }
 
     private fun get(
@@ -77,5 +89,6 @@ class BinanceFuturesClient(
         const val TRADE_LIMIT = 1000
         val SYMBOL = Regex("^[A-Z0-9]{2,30}$")
         val TTL: Duration = Duration.ofSeconds(1)
+        val BRACKET_TTL: Duration = Duration.ofHours(1)
     }
 }

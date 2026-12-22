@@ -51,6 +51,7 @@ class BinanceControllerTest {
             .andExpect(status().isOk)
             .andExpect(content().string(containsString("/binance/account")))
             .andExpect(content().string(containsString("총 평가금")))
+            .andExpect(content().string(containsString("추매·증거금 계산")))
     }
 
     @Test
@@ -94,6 +95,33 @@ class BinanceControllerTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$[0].orderId").value(7))
             .andExpect(jsonPath("$[0].averagePrice").value(40.5))
+    }
+
+    @Test
+    fun `추매 예상을 JSON 으로 주고 입력이 비면 400 이다`() {
+        val position =
+            BinancePosition(
+                "SOXLUSDT", "BOTH", BigDecimal("10"), BigDecimal("40"), BigDecimal("38"), BigDecimal("380"),
+                BigDecimal("38"), BigDecimal("40"), BigDecimal("36.36"), BigDecimal("-20"),
+            )
+        Mockito.`when`(client.account()).thenReturn(
+            BinanceFuturesAccount(
+                BigDecimal("100"),
+                BigDecimal("-20"),
+                BigDecimal("80"),
+                BigDecimal("60"),
+                BigDecimal.ZERO,
+                listOf(position),
+            ),
+        )
+        Mockito.`when`(client.maintenanceBrackets("SOXLUSDT"))
+            .thenReturn(BinanceMaintenanceBrackets(listOf(BigDecimal.ZERO to BigDecimal("0.01"))))
+
+        mvc.perform(get("/binance/estimate").param("symbol", "SOXLUSDT").param("long", "true").param("price", "38").param("quantity", "10"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.averagePrice").value(39))
+        mvc.perform(get("/binance/estimate").param("symbol", "SOXLUSDT").param("long", "true"))
+            .andExpect(status().isBadRequest)
     }
 
     @Test

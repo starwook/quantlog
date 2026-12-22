@@ -71,6 +71,15 @@
         .trade .what { flex: 1; }
         .trade .money { text-align: right; }
         .trade .sub { font-size: 12px; }
+        /* 추매·증거금 계산 창. 휴대폰 키보드에 가리지 않게 위쪽에 띄운다 */
+        .calc { width: calc(100% - 32px); max-width: 400px; margin: 64px auto auto; padding: 16px; border: 0; border-radius: 16px; color: var(--text); }
+        .calc::backdrop { background: rgba(0, 0, 0, .4); }
+        .calc label:not([hidden]) { display: block; margin-top: 12px; font-size: 12px; color: var(--muted); }
+        .calc input { width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #d9dde3; border-radius: 10px; font: inherit; font-size: 16px; color: var(--text); } /* 16px 미만이면 아이폰이 화면을 확대한다 */
+        .calc .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .calc .pnl-row { margin-top: 16px; }
+        .calc .note { margin: 12px 0 0; }
+        .calc .close { width: 100%; margin-top: 16px; padding: 12px; border: 0; border-radius: 10px; background: var(--chip); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
         .section { display: flex; align-items: baseline; gap: 6px; margin: 20px 4px 8px; font-size: 15px; font-weight: 700; }
         .section .count { font-size: 13px; color: var(--muted); font-weight: 600; }
         .empty { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 14px; }
@@ -125,6 +134,28 @@
         <div class="section">보유 포지션 <span class="count" id="position-count"></span></div>
         <div id="positions"></div>
         <div class="card empty" id="no-positions" hidden>열린 포지션이 없습니다.</div>
+
+        <!-- 추매·증거금 계산: 더 샀을 때, 증거금만 더 넣었을 때(둘 다도 가능)의 평단·청산가를 보여 준다(주문은 내지 않는다). 카드는 1초마다 다시 그려져 입력이 끊기므로 카드 밖에 둔다 -->
+        <dialog class="calc" id="calc">
+            <div class="pos-head"><span class="symbol" id="calc-title"></span></div>
+            <div class="sub" id="calc-now"></div>
+            <div class="inputs">
+                <label>지정가 (USDT)<input id="calc-price" type="number" inputmode="decimal" min="0" step="any" oninput="estimate()"></label>
+                <label>추가 수량 (개)<input id="calc-quantity" type="number" inputmode="decimal" min="0" step="any" oninput="estimate()"></label>
+            </div>
+            <label id="calc-margin-label">증거금만 추가 (USDT)<input id="calc-margin" type="number" inputmode="decimal" min="0" step="any" oninput="estimate()"></label>
+            <div class="pnl-row">
+                <div><span class="label">예상 평단</span>
+                    <div class="big" id="calc-average">-</div>
+                    <div class="sub" id="calc-average-sub"></div></div>
+                <div class="right"><span class="label">예상 청산가</span>
+                    <div class="big" id="calc-liquidation">-</div>
+                    <div class="sub" id="calc-liquidation-sub"></div></div>
+            </div>
+            <div class="cells" id="calc-cells"></div>
+            <div class="note" id="calc-note"></div>
+            <button class="close" onclick="$('calc').close()">닫기</button>
+        </dialog>
 
         <script>
             const $ = (id) => document.getElementById(id);
@@ -187,6 +218,65 @@
                 return `<div class="trades">${list.map(tradeRow).join('')}</div>`;
             }
 
+            // 계산 창이 보고 있는 포지션. 양방향 모드는 같은 종목에 롱·숏이 같이 있을 수 있어 방향까지 본다.
+            let calcTarget = null;
+            let calcRequest = 0; // 늦게 온 예전 응답을 버리려고 센다
+            const calcPosition = () => lastView.account.positions.find((p) => p.symbol === calcTarget.symbol && p.long === calcTarget.long);
+
+            function openCalc(symbol, long) {
+                calcTarget = { symbol, long };
+                const p = calcPosition();
+                $('calc-price').value = Number(p.markPrice); // 처음 값은 현재가, 원하는 지정가로 고친다
+                $('calc-quantity').value = '';
+                $('calc-margin').value = '';
+                $('calc-margin-label').hidden = !p.isolated; // 증거금 추가는 격리만 된다
+                $('calc-title').textContent = `${symbol} ${long ? '롱' : '숏'} 추매·증거금 계산`;
+                $('calc').showModal();
+                $('calc-quantity').focus();
+                estimate();
+            }
+
+            // 입력이 바뀔 때와 계좌를 새로 읽을 때마다 부른다. 계산은 서버(BinanceAddEstimate)가 한다.
+            async function estimate() {
+                const p = calcPosition();
+                if (!p) { $('calc').close(); return; } // 그 사이 포지션이 정리됐다
+                const request = ++calcRequest;
+                $('calc-now').textContent = `지금 ${price(Math.abs(p.amount))}개 · 현재가 ${price(p.markPrice)}`;
+                const quantity = Number($('calc-quantity').value);
+                const margin = Number($('calc-margin').value);
+                if (!quantity && !margin) { renderEstimate(p, null, '추가 수량이나 증거금을 넣어 주세요.'); return; }
+                const query = new URLSearchParams({ symbol: p.symbol, long: p.long, price: $('calc-price').value || 0, quantity, margin });
+                let result = null;
+                let error = '';
+                try {
+                    const res = await fetch('/binance/estimate?' + query);
+                    const body = await res.json();
+                    if (res.ok) result = body; else error = body.error;
+                } catch (e) {
+                    error = '계산 실패: ' + e.message;
+                }
+                if (request === calcRequest) renderEstimate(p, result, error);
+            }
+
+            function renderEstimate(p, e, message) {
+                const limit = Number($('calc-price').value);
+                const buying = e && e.amount > 0;
+                $('calc-average').textContent = e ? price(e.averagePrice) : '-';
+                $('calc-average-sub').textContent = `지금 ${price(p.entryPrice)}` + (buying ? ` (${pct(e.averageChangePercent)})` : '');
+                $('calc-liquidation').textContent = e && e.liquidationPrice != null ? price(e.liquidationPrice) : '-';
+                $('calc-liquidation-sub').innerHTML = `지금 ${p.liquidationPrice == null ? '-' : price(p.liquidationPrice)}`
+                    + (e && e.liquidationPrice != null ? `<br>현재가에서 ${pct(e.liquidationDistancePercent)}` : '');
+                $('calc-cells').innerHTML = cell('합친 수량', e ? price(e.quantity) : '-')
+                    + cell('주문 금액', buying ? usdt(e.amount) : '-', '', buying ? krw(e.amount) : '')
+                    + cell('필요 증거금', e ? usdt(e.requiredMargin) : '-', '', e && e.requiredMargin > lastView.account.availableBalance ? '주문 가능 초과' : '');
+
+                const notes = message ? [message] : [];
+                if (e && e.liquidatedBeforeFill) notes.push('지정가에 닿기 전에 먼저 청산됩니다.');
+                if (buying && (p.long ? limit > p.markPrice : limit < p.markPrice)) notes.push(`지정가가 현재가보다 ${p.long ? '높아' : '낮아'} 바로 체결되고, 실제 체결가는 현재가에 가까울 수 있습니다.`);
+                if (!p.isolated) notes.push('교차 포지션의 청산가는 계좌 전체 잔고에 따라 달라져 계산하지 않습니다.');
+                $('calc-note').textContent = notes.join(' ');
+            }
+
             // 머리: 종목·롱숏·격리/레버리지. 그 아래 두 칸: 왼쪽 수익금(USDT 크게, 원화 작게) | 오른쪽 수익률(ROI). 아래 3칸 두 줄(수량·평가금·증거금 / 진입가·현재가·청산가).
             function positionCard(p) {
                 const side = p.long ? '<span class="chip up">롱</span>' : '<span class="chip down">숏</span>';
@@ -209,6 +299,7 @@
                         ${cell('현재가', price(p.markPrice))}
                         ${cell('청산가', p.liquidationPrice == null ? '-' : price(p.liquidationPrice), '', p.liquidationPrice == null ? '' : pct(p.liquidationDistancePercent))}
                     </div>
+                    <button class="trade-toggle" onclick="openCalc('${p.symbol}', ${p.long})">추매·증거금 계산</button>
                     <button class="trade-toggle" onclick="toggleTrades('${p.symbol}')">체결내역 (최근 7일) ${p.symbol in trades ? '▴' : '▾'}</button>
                     ${tradeList(p.symbol)}
                 </div>`;
@@ -232,6 +323,7 @@
                 $('available').textContent = usdt(a.availableBalance);
                 $('pending').textContent = usdt(a.pendingOrders);
                 $('positions').innerHTML = a.positions.map(positionCard).join('');
+                if ($('calc').open) estimate();
                 $('no-positions').hidden = a.positions.length > 0;
                 $('position-count').textContent = a.positions.length + '개';
                 $('updated').textContent = new Date().toLocaleTimeString('ko-KR') + ' 기준'
