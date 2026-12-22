@@ -296,7 +296,7 @@
                         ${cell('평가금', usdt(p.value), '', krw(p.value))}
                         ${cell('증거금', usdt(p.margin))}
                         ${cell('진입가', price(p.entryPrice))}
-                        ${cell('현재가', price(p.markPrice))}
+                        ${cell('현재가', price(p.markPrice), '', p.dayChangePercent == null ? '' : `<span class="${tone(p.dayChangePercent)}">오늘 ${pct(p.dayChangePercent)}</span>`)}
                         ${cell('청산가', p.liquidationPrice == null ? '-' : price(p.liquidationPrice), '', p.liquidationPrice == null ? '' : pct(p.liquidationDistancePercent))}
                     </div>
                     <button class="trade-toggle" onclick="openCalc('${p.symbol}', ${p.long})">추매·증거금 계산</button>

@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 import java.time.Clock
+import java.time.Instant
 
 class BinanceFuturesAccountTest {
     private val mapper = ObjectMapper()
@@ -75,6 +77,23 @@ class BinanceFuturesAccountTest {
         assertThat(eth.margin).isEqualByComparingTo("602")
         assertThat(eth.roiPercent).isEqualByComparingTo("-3.32")
         assertThat(eth.liquidationDistancePercent).isEqualByComparingTo("9.65")
+    }
+
+    @Test
+    fun `오늘 등락률은 오늘 일봉 시가 대비 현재가이고 시가가 없으면 없음이다`() {
+        val btc = BinanceFuturesAccount.parse(mapper.readTree(account), mapper.readTree(positionRisk)).positions[0]
+        val client = BinanceFuturesClient(BinanceProperties(), mapper, Clock.systemUTC())
+        val day = Instant.parse("2026-12-23T00:00:00Z")
+        val klines = mapper.readTree("""[[${day.toEpochMilli()}, "102000", "103000", "99000", "99900"]]""")
+
+        val open = client.parseDayOpen(klines, day)
+        assertThat(open).isEqualByComparingTo("102000")
+        // (99875 - 102000) / 102000 = -2.08%
+        assertThat(btc.copy(dayOpenPrice = open).dayChangePercent).isEqualByComparingTo(BigDecimal("-2.08"))
+        assertThat(btc.dayChangePercent).isNull()
+        // 날이 바뀐 직후 오늘 봉이 아직 없으면 어제 시가를 쓰지 않는다
+        assertThat(client.parseDayOpen(klines, day.plusSeconds(86_400))).isNull()
+        assertThat(client.parseDayOpen(mapper.readTree("[]"), day)).isNull()
     }
 
     @Test
